@@ -14,8 +14,9 @@ import type { ReferenceLine } from "@/components/charts/interactive/reference-li
 import { categoricalColor } from "@/lib/viz/color";
 import { formatDuration } from "@/lib/viz/format";
 import type { SleepNight } from "@/lib/charts";
-import type { DaySplit } from "@/lib/day-split";
-import { SLEEP_LOCATION_METHODOLOGY, SLEEP_METHODOLOGY } from "@/lib/viz/methodology";
+import { daySplitSide, type DaySplit } from "@/lib/day-split";
+import { SLEEP_LOCATION_METHODOLOGY, SLEEP_METHODOLOGY, SLEEP_TIMES_METHODOLOGY } from "@/lib/viz/methodology";
+import { bedtimeTrendValue, formatTrendClock, wakeTrendValue } from "@/lib/viz/sleep-hours";
 import { SLEEP_LOCATION_TRACKING_SPAN, SLEEP_TRACKING_SPAN } from "@/lib/viz/tracking-span";
 
 // See coffee-charts.tsx for why this thin client layer exists: the
@@ -98,6 +99,76 @@ export function SleepTrendChart({
       ariaLabel="Average time asleep per night over time. Use arrow keys to inspect individual buckets, or hover a point."
       backHref={backHref}
       backLabel={backLabel}
+    />
+  );
+}
+
+// --- Sleep Times Trend ---------------------------------------------------------
+
+// Two slots of their own rather than SLEEP_COLOR/NAP_COLOR: these lines
+// are clock times, not durations, so they shouldn't read as the same
+// series as Sleep Trend's.
+const BEDTIME_COLOR = categoricalColor(0);
+const WAKE_COLOR = categoricalColor(2);
+
+/** Which nights feed the averages. A pre-filter on the data rather than
+ * a split into four lines: two lines (bedtime, wake) per side would be
+ * four series, and comparing work against non-work is a toggle away. */
+type SleepTimesDays = "all" | "work" | "off";
+
+const SLEEP_TIMES_DAYS_OPTIONS: GroupByOption<SleepTimesDays>[] = [
+  { id: "all", label: "All" },
+  { id: "work", label: "Work days" },
+  { id: "off", label: "Non-work days" },
+];
+
+const SLEEP_TIMES_DESCRIPTIONS: Record<SleepTimesDays, string> = {
+  all: "Average time I fell asleep and woke up, by period. Marker size shows how many nights fed each point; hide one line in the legend to see the other's ±1 standard deviation band.",
+  work: "Average bedtime and wake time on nights before a work day.",
+  off: "Average bedtime and wake time on nights before any other kind of day — days off, vacation, travel, and so on.",
+};
+
+/**
+ * Sleep Hours' averaged twin: mean bedtime and mean wake time per period,
+ * on TrendExplorer so it gets every control Sleep Trend has (bucket size,
+ * seasonal folds, range, drag-to-select). Values are negated hours past
+ * noon — see `bedtimeTrendValue` for why that sign and origin.
+ */
+export function SleepTimesTrendChart({ data }: { data: SleepNight[] }) {
+  const [days, setDays] = useState<SleepTimesDays>("all");
+
+  // A night belongs to the day it leads into (#471), so "work days" is the
+  // night before work. Nights with no day type (before 2020) can't be
+  // placed on either side and drop out of both filters, same rule as the
+  // Sleep Histogram's work split.
+  const nights = useMemo(
+    () => (days === "all" ? data : data.filter((n) => daySplitSide(n, "work") === days)),
+    [data, days],
+  );
+
+  return (
+    <TrendExplorer
+      data={nights}
+      title="Sleep Times Trend"
+      description={SLEEP_TIMES_DESCRIPTIONS[days]}
+      methodology={SLEEP_TIMES_METHODOLOGY}
+      trackingSpan={SLEEP_TRACKING_SPAN}
+      // The id/label pair is TrendExplorer's recompute key, and filtering
+      // already changes `data` (and so its buckets) — no need to fold
+      // `days` into it.
+      seriesId="bedtime"
+      label="Fell asleep"
+      color={BEDTIME_COLOR}
+      getValue={bedtimeTrendValue}
+      extraSeries={[{ id: "wake", label: "Woke up", color: WAKE_COLOR, getValue: wakeTrendValue }]}
+      aggregate="mean"
+      valueFormat={formatTrendClock}
+      yTickFormat={(v) => formatTrendClock(Number(v))}
+      tooltipLabel={(n) => `${n.length} night${n.length === 1 ? "" : "s"}`}
+      extraFilters={
+        <GroupByPicker value={days} onChange={setDays} options={SLEEP_TIMES_DAYS_OPTIONS} label="Days" />
+      }
+      ariaLabel="Average bedtime and wake time over time, with later times lower on the axis. Use arrow keys to inspect individual buckets, or hover a point."
     />
   );
 }

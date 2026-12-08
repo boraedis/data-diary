@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { buildSleepBars, clockTicks, fitClockDomain, formatAxisClock, sleepDates, toAxisMinutes } from "@/lib/viz/sleep-hours";
+import {
+  bedtimeTrendValue,
+  buildSleepBars,
+  clockTicks,
+  fitClockDomain,
+  formatAxisClock,
+  formatTrendClock,
+  sleepDates,
+  toAxisMinutes,
+  wakeTrendValue,
+} from "@/lib/viz/sleep-hours";
 
 const hm = (h: number, m = 0) => h * 60 + m;
 
@@ -106,5 +116,25 @@ describe("clockTicks", () => {
     const coarse = clockTicks(domain, 200);
     expect(coarse.length).toBeLessThan(13);
     expect(coarse.every((t) => t % 60 === 0)).toBe(true);
+  });
+});
+
+describe("Sleep Times Trend values", () => {
+  it("plots a later time lower, and formats back to the clock", () => {
+    const early = bedtimeTrendValue({ bedtimeMinutes: 22 * 60 });
+    const late = bedtimeTrendValue({ bedtimeMinutes: 60 });
+    expect(late).toBeLessThan(early);
+    expect(formatTrendClock(early)).toBe("22:00");
+    expect(formatTrendClock(late)).toBe("01:00");
+  });
+
+  it("averages across midnight without wrapping", () => {
+    const mean = (bedtimeTrendValue({ bedtimeMinutes: 23 * 60 + 30 }) + bedtimeTrendValue({ bedtimeMinutes: 30 })) / 2;
+    expect(formatTrendClock(mean)).toBe("00:00");
+  });
+
+  it("derives wake time from bedtime plus duration", () => {
+    const v = wakeTrendValue({ bedtimeMinutes: 23 * 60, durationMinutes: 8 * 60 + 15 });
+    expect(formatTrendClock(v)).toBe("07:15");
   });
 });
