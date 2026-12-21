@@ -185,3 +185,34 @@ export function clockTicks(domain: [number, number], heightPx: number, minGapPx 
   for (let t = Math.ceil(domain[0] / step) * step; t <= domain[1]; t += step) ticks.push(t);
   return ticks;
 }
+
+// --- Sleep Times Trend --------------------------------------------------------
+//
+// The averaged counterpart to the per-night bars: a mean bedtime and a mean
+// wake time per period, drawn as two lines by TrendExplorer. Both are
+// averaged on the noon-origin axis above, not on raw clock minutes — a
+// midnight-origin mean of 23:30 and 00:30 is noon, where the noon-origin
+// mean is the correct midnight.
+//
+// The value is *negated* hours past noon so a later time plots lower, the
+// same way round as Sleep Hours' bars (bedtime line on top, wake line
+// below, the gap between them the average night). InteractiveLine has no
+// inverted-axis option, and negating keeps it out of that primitive's API
+// for one chart; the formatter below undoes the sign for every label.
+
+/** A night's bedtime as a Sleep Times Trend value. */
+export function bedtimeTrendValue(night: { bedtimeMinutes: number }): number {
+  return -toAxisMinutes(night.bedtimeMinutes) / 60;
+}
+
+/** A night's wake time as a Sleep Times Trend value — bedtime plus
+ * duration, for the same reason `buildSleepBars` derives its `end` that
+ * way. */
+export function wakeTrendValue(night: { bedtimeMinutes: number; durationMinutes: number }): number {
+  return -(toAxisMinutes(night.bedtimeMinutes) + night.durationMinutes) / 60;
+}
+
+/** A Sleep Times Trend value (axis tick, tooltip, end label) → "HH:MM". */
+export function formatTrendClock(value: number): string {
+  return formatAxisClock(-value * 60);
+}

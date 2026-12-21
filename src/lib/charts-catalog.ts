@@ -185,6 +185,12 @@ export const CHARTS: ChartEntry[] = [
     categories: ["sleep"],
   },
   {
+    href: "/charts/sleep-times-trend",
+    title: "Sleep Times Trend",
+    description: "Average bedtime and wake time over time, aggregated by period, filterable to work or non-work days.",
+    categories: ["sleep"],
+  },
+  {
     href: "/charts/sleep-locations",
     title: "Sleep Locations",
     description: "Where you slept, as a share of nights over time.",
