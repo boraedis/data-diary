@@ -6,6 +6,7 @@ import {
   updateSleepLocationSubtype,
   validateNameInput,
 } from "@/lib/catalog-admin";
+import { isUniqueViolation } from "@/lib/db-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json(updated);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
-    const isDuplicate = message.toLowerCase().includes("unique") || message.toLowerCase().includes("duplicate");
+    const isDuplicate = isUniqueViolation(error);
     return NextResponse.json(
       { error: isDuplicate ? "A subtype with that name already exists in this type" : message },
       { status: isDuplicate ? 409 : 500 }
