@@ -587,6 +587,31 @@ async function seedFixture(client) {
     );
   }
 
+  // Chess (#713). No username, so opening a page on a PR database never
+  // calls chess.com by itself.
+  const chessId = await insertId("games", ["name", "type", "subtype"], ["Chess", null, null]);
+  await insert(`INSERT INTO chess_settings (id, username, game_id) VALUES (1, NULL, $1)`, [chessId]);
+  let chessRating = 1000;
+  for (let i = 0; i < dates.length; i++) {
+    const result = pick(["win", "loss", "draw"]);
+    chessRating += result === "win" ? 8 : result === "loss" ? -8 : 0;
+    await insert(
+      `INSERT INTO chess_games (url, date, started_at, ended_at, time_class, time_control, rules, rated, color, result, end_reason, rating, opponent, opponent_rating)
+       VALUES ($1,$2,$3,$4,'blitz','180','chess',true,$5,$6,$7,$8,'fixture-opponent',$9)`,
+      [
+        `https://www.chess.com/game/live/fixture-${i}`,
+        dates[i],
+        `${dates[i]}T18:00:00Z`,
+        `${dates[i]}T18:06:00Z`,
+        pick(["white", "black"]),
+        result,
+        result === "draw" ? "agreed" : "resigned",
+        chessRating,
+        chessRating + randInt(-50, 50),
+      ]
+    );
+  }
+
   // --- Entertainment: generic catalog (system kinds + one neutral kind) ---
   console.log("  entertainment_kinds/catalog...");
   for (const name of ["movie", "tvshow", "sport", "book", "game"]) {

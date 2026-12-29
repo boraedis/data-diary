@@ -48,6 +48,10 @@ duplicates, or retire an old entry:
   - **Books** — reading sessions, watchlist, and rankings; metadata from
     Google Books
   - **Sports** — leagues, teams, and watches
+  - **Games** — sessions and categories. A chess game can be connected to a
+    chess.com username on its page; its games then import whenever that page or
+    entertainment entry is opened (`src/lib/chess/`, epic #712) and show on the
+    day's Chess entry
 
 **Charts** (`/charts`) — D3-driven visualizations over your logged history:
 
