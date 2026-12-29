@@ -3,12 +3,14 @@
 // There's no scheduled job: chess.com keeps every game, so syncing whenever
 // a page that shows them is opened loses nothing, and needs no new secret or
 // way into the app.
-import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
-import { chessGames, chessSettings, games } from "@/db/schema";
+import { and, asc, count, desc, eq, lt, ne, sql } from "drizzle-orm";
+import { chessGames, chessSettings, days, games, gameSessions } from "@/db/schema";
+import { getSleepNightsData } from "@/lib/charts";
 import { getDb } from "@/lib/db";
 import { ChesscomError, fetchChessMonth, fetchChessMonths, fetchChessUsername, parseChessGame } from "@/lib/chess/chesscom";
 import { analyzeChess, type ChessAnalysis } from "@/lib/chess/analysis";
 import type { ChessChartData } from "@/lib/chess/charts";
+import { buildChessDiary, localMinutes, type ChessDiary } from "@/lib/chess/diary";
 import { countsForRating, summarizeChessDay, type ChessDaySummary } from "@/lib/chess/summary";
 
 /** chess.com refreshes its data only every 12-24 hours, so opening pages
@@ -184,6 +186,32 @@ export async function getChessAnalysis(): Promise<Record<string, ChessAnalysis>>
     .from(chessGames)
     .where(eq(chessGames.rules, "chess"));
   return analyzeChess(rows);
+}
+
+/** Chess next to sleep, happiness and work (#716). `timeZone` is the
+ * visitor's, the same stand-in for "where I was" that syncing uses. */
+export async function getChessDiary(timeZone: string): Promise<ChessDiary> {
+  const db = getDb();
+  const [rows, diary, nights, logged] = await Promise.all([
+    db
+      .select({
+        date: chessGames.date,
+        startedAt: chessGames.startedAt,
+        result: chessGames.result,
+        accuracy: chessGames.accuracy,
+      })
+      .from(chessGames)
+      .where(ne(chessGames.timeClass, "daily")),
+    db.select({ date: days.date, happiness: days.happiness, dayType: days.dayType }).from(days),
+    getSleepNightsData(),
+    db
+      .selectDistinct({ date: gameSessions.date })
+      .from(gameSessions)
+      .innerJoin(chessSettings, eq(chessSettings.gameId, gameSessions.gameId)),
+  ]);
+  const minutes = localMinutes(timeZone);
+  const live = rows.flatMap(({ startedAt, ...g }) => (startedAt ? { ...g, startMinute: minutes(startedAt) } : []));
+  return buildChessDiary(live, diary, nights, logged.map((l) => l.date));
 }
 
 export async function getChessDay(date: string): Promise<ChessDay | null> {

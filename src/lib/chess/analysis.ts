@@ -158,7 +158,7 @@ function annotate(games: readonly AnalysisGame[]): Annotated[] {
   });
 }
 
-function tally<T extends AnalysisGame>(games: readonly T[], labelOf: (g: T) => string | null): Map<string, TallyRow> {
+function tally<T extends { result: string }>(games: readonly T[], labelOf: (g: T) => string | null): Map<string, TallyRow> {
   const rows = new Map<string, TallyRow>();
   for (const g of games) {
     const label = labelOf(g);
@@ -174,6 +174,14 @@ function tally<T extends AnalysisGame>(games: readonly T[], labelOf: (g: T) => s
 
 const inOrder = (rows: Map<string, TallyRow>, labels: readonly string[]) =>
   labels.flatMap((label) => rows.get(label) ?? []);
+
+/** Results per label, in the order of `labels`. A null label leaves the
+ * game out, and labels with no games are dropped. */
+export const tallyBy = <T extends { result: string }>(
+  games: readonly T[],
+  labelOf: (g: T) => string | null,
+  labels: readonly string[]
+) => inOrder(tally(games, labelOf), labels);
 
 function analyze(games: readonly Annotated[]): ChessAnalysis {
   const openings = ["white", "black"].flatMap((color) =>

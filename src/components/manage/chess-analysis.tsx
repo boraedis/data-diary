@@ -15,7 +15,7 @@ import { formatPercent } from "@/lib/viz/format";
 
 const RESULT_COLORS = { wins: categoricalColor(0), draws: AREA_TAIL_COLOR, losses: categoricalColor(4) };
 /** Below this a percentage says little, so it's dimmed. */
-const FEW_GAMES = 20;
+export const FEW_GAMES = 20;
 const OPENINGS_SHOWN = 8;
 
 /** A share that rounds to nothing still happened. */
@@ -23,7 +23,7 @@ const share = (fraction: number) => (fraction > 0 && fraction < 0.005 ? "<1%" : 
 
 const count = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "game" : "games"}`;
 
-function Section({
+export function Section({
   title,
   note,
   filters,
@@ -56,7 +56,17 @@ function Section({
 
 /** One group of games: its won/drew/lost split, a headline rate, and how
  * many games that rate rests on. */
-function ResultRow({ row, value, marker }: { row: TallyRow; value: number; marker?: number }) {
+export function ResultRow({
+  row,
+  value,
+  marker,
+  detail,
+}: {
+  row: TallyRow;
+  value: number;
+  marker?: number;
+  detail?: string;
+}) {
   const games = gamesIn(row);
   const parts = [
     ["Won", row.wins, RESULT_COLORS.wins],
@@ -89,11 +99,12 @@ function ResultRow({ row, value, marker }: { row: TallyRow; value: number; marke
           />
         ) : null}
       </div>
+      {detail ? <span className="text-xs text-muted-foreground">{detail}</span> : null}
     </li>
   );
 }
 
-function WinRateRows({ rows }: { rows: TallyRow[] }) {
+export function WinRateRows({ rows }: { rows: TallyRow[] }) {
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((row) => (
@@ -138,12 +149,13 @@ function Strength({ analysis }: { analysis: ChessAnalysis }) {
     >
       <ul className="flex flex-col gap-4">
         {analysis.strength.map((row) => (
-          <li key={row.label} className="flex flex-col gap-1">
-            <ul>
-              <ResultRow row={row} value={scoreOf(row)} marker={row.expected} />
-            </ul>
-            <span className="text-xs text-muted-foreground">Elo predicts {formatPercent(row.expected)}</span>
-          </li>
+          <ResultRow
+            key={row.label}
+            row={row}
+            value={scoreOf(row)}
+            marker={row.expected}
+            detail={`Elo predicts ${formatPercent(row.expected)}`}
+          />
         ))}
       </ul>
     </Section>
