@@ -6,6 +6,7 @@ import {
   updateSportsSeason,
   validateNameInput,
 } from "@/lib/catalog-admin";
+import { isUniqueViolation } from "@/lib/db-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json(updated);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
-    const isDuplicate = message.toLowerCase().includes("unique") || message.toLowerCase().includes("duplicate");
+    const isDuplicate = isUniqueViolation(error);
     return NextResponse.json(
       { error: isDuplicate ? "A season with that name already exists in this league" : message },
       { status: isDuplicate ? 409 : 500 }

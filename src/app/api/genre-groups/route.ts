@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createGenreGroup, listGenreGroups, validateGenreGroupInput } from "@/lib/catalog-admin";
+import { isUniqueViolation } from "@/lib/db-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
     return NextResponse.json(created);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
-    const isDuplicate = message.toLowerCase().includes("unique") || message.toLowerCase().includes("duplicate");
+    const isDuplicate = isUniqueViolation(error);
     return NextResponse.json(
       { error: isDuplicate ? "A genre group with that name already exists" : message },
       { status: isDuplicate ? 409 : 500 }
