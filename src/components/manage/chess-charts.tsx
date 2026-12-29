@@ -1,13 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type * as d3 from "d3";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChessEloLines, ChessPeaks, wholeNumber } from "@/components/charts/chess-elo-chart";
 import { GroupByPicker, type GroupByOption } from "@/components/charts/interactive/group-by-picker";
 import { InteractiveArea, type InteractiveAreaMode } from "@/components/charts/interactive/interactive-area";
 import { InteractiveCalendar } from "@/components/charts/interactive/interactive-calendar";
-import { InteractiveLine, type InteractiveLinePoint } from "@/components/charts/interactive/interactive-line";
 import { PeriodPicker } from "@/components/charts/interactive/period-picker";
 import { TimeRangePicker } from "@/components/charts/interactive/time-range-picker";
 import { ResponsiveChart } from "@/components/charts/responsive-chart";
@@ -30,8 +29,8 @@ import { AREA_TAIL_COLOR, categoricalColor } from "@/lib/viz/color";
 import { formatDate } from "@/lib/viz/format";
 
 // The chess.com charts on the chess game's page (#714): Elo, a calendar and
-// results over time. They sit here rather than under /charts because chess
-// deliberately has no section of its own (epic #712).
+// results over time. They sit here because chess deliberately has no section
+// of its own (epic #712); Elo is also a page under /charts.
 //
 // Every chart is chess.com games only. Total time on chess is the page's
 // own "Over time" chart, which counts logged sessions and so includes
@@ -39,16 +38,12 @@ import { formatDate } from "@/lib/viz/format";
 
 const LINE_HEIGHT = 300;
 const AREA_HEIGHT = 260;
-const PEAK_RADIUS = 5;
 /** Years the calendar opens on. It draws one block per year, so a long
  * history would otherwise bury everything below it. */
 const RECENT_YEARS = 2;
 
-const wholeNumber = (v: d3.NumberValue) => (Number.isInteger(Number(v)) ? String(v) : "");
 const gamesLabel = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
 const percentLabel = (n: number) => `${Math.round(n)}%`;
-const timeClassColor = (timeClass: string) =>
-  categoricalColor((CHESS_TIME_CLASSES as readonly string[]).indexOf(timeClass));
 
 function ChartSection({ title, filters, children }: { title: string; filters?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -66,42 +61,13 @@ function ChartSection({ title, filters, children }: { title: string; filters?: R
 
 function RatingChart({ ratings }: { ratings: ChessRatingDay[] }) {
   const lines = useMemo(() => buildRatingLines(ratings), [ratings]);
-  const series = useMemo(
-    () =>
-      lines.map((line) => ({
-        id: line.timeClass,
-        label: TIME_CLASS_LABELS[line.timeClass],
-        color: timeClassColor(line.timeClass),
-        points: line.points.map(({ x, y }) => ({ x, y })),
-        markers: (_: InteractiveLinePoint, i: number) => (line.points[i].isPeak ? PEAK_RADIUS : 0),
-        tooltipLabel: (_: InteractiveLinePoint, i: number) =>
-          `${TIME_CLASS_LABELS[line.timeClass]}${line.points[i].isPeak ? " (peak)" : ""}`,
-      })),
-    [lines]
-  );
   if (lines.length === 0) return null;
   return (
     <ChartSection title="Elo over time">
       <ResponsiveChart height={LINE_HEIGHT} minWidth={240}>
-        {({ width, height }) => (
-          <InteractiveLine
-            series={series}
-            width={width}
-            height={height}
-            zoom="brush"
-            pointLabels={false}
-            dateFormat="dayYear"
-            yTickFormat={wholeNumber}
-            ariaLabel="Chess.com rating over time, one line per time control. Use arrow keys to move between days."
-          />
-        )}
+        {({ width, height }) => <ChessEloLines lines={lines} width={width} height={height} />}
       </ResponsiveChart>
-      <p className="text-xs text-muted-foreground">
-        Peaks:{" "}
-        {lines
-          .map(({ timeClass, peak }) => `${TIME_CLASS_LABELS[timeClass]} ${peak.rating} (${formatDate(peak.date, "dayYear")})`)
-          .join(" · ")}
-      </p>
+      <ChessPeaks lines={lines} />
     </ChartSection>
   );
 }

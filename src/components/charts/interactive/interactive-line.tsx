@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import * as d3 from "d3";
 import { useD3 } from "@/hooks/use-d3";
 import { toDateString } from "@/lib/date";
@@ -533,7 +533,12 @@ function Overview({
           [0, 0],
           [innerWidth, innerHeight],
         ])
-        .on("brush end", (event: d3.D3BrushEvent<unknown>) => {
+        // On release, not while dragging: a new range rebuilds this strip,
+        // and a drag that outlives its own <svg> measures the pointer from
+        // the wrong origin, so the selection jumps ahead of it (#712).
+        .on("end", (event: d3.D3BrushEvent<unknown>) => {
+          // Our own `brush.move` below, not the reader.
+          if (!event.sourceEvent) return;
           if (!event.selection) {
             onBrush(null);
             return;
@@ -632,6 +637,8 @@ export function InteractiveLine({
   // against a stale zoomed-in state.
   const [visibleDomain, setVisibleDomain] = useState<[Date, Date] | null>(null);
   const effectiveDomain = visibleDomain ?? fullXDomain;
+  const zoomed = visibleDomain !== null;
+  const clipId = useId().replace(/[:]/g, "");
 
   const hasLegend = showLegend && resolvedSeries.length >= 2;
   const hasOverview = zoom === "brush" || zoom === "both";
@@ -899,6 +906,20 @@ export function InteractiveLine({
         .y1((d) => y(d.bandHigh ?? d.y))
         .curve(d3.curveMonotoneX);
 
+      // Zoomed in, a line carries on past both ends of the plot, over the
+      // axis and the end labels, so clip it there. Not otherwise: a marker
+      // on the very first or last point would lose half its circle.
+      const plot = g.append("g");
+      if (zoomed) {
+        svg
+          .append("clipPath")
+          .attr("id", clipId)
+          .append("rect")
+          .attr("width", innerWidth)
+          .attr("height", innerHeight);
+        plot.attr("clip-path", `url(#${clipId})`);
+      }
+
       // Bands behind every series' line (not interleaved per-series) so a
       // later series' band never paints over an earlier series' line. Only
       // drawn while exactly one series is visible — see `band`'s own doc
@@ -908,7 +929,8 @@ export function InteractiveLine({
           if (!s.band) continue;
           const banded = s.points.filter((p) => p.bandLow !== undefined && p.bandHigh !== undefined);
           if (banded.length === 0) continue;
-          g.append("path")
+          plot
+            .append("path")
             .datum(banded)
             .attr("fill", s.color)
             .attr("fill-opacity", MARK_SPECS.area.fillOpacity)
@@ -918,7 +940,8 @@ export function InteractiveLine({
       }
 
       for (const s of visibleSeries) {
-        g.append("path")
+        plot
+          .append("path")
           .datum(s.points)
           .attr("data-series-line", s.id)
           .attr("fill", "none")
@@ -929,7 +952,8 @@ export function InteractiveLine({
 
       for (const s of visibleSeries) {
         if (!s.markers) continue;
-        g.selectAll(null)
+        plot
+          .selectAll(null)
           .data(s.points)
           .join("circle")
           .attr("cx", (d) => x(d.x))
@@ -1055,6 +1079,8 @@ export function InteractiveLine({
       showPointLabels,
       pointLabels,
       lineLabelTexts,
+      zoomed,
+      clipId,
     ],
   );
 
