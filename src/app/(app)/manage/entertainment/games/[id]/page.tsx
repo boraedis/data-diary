@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ChessAnalysisCards } from "@/components/manage/chess-analysis";
 import { ChessCharts } from "@/components/manage/chess-charts";
+import { ChessDiaryCards } from "@/components/manage/chess-diary";
 import { ChessConnectCard } from "@/components/manage/chess-connect-card";
 import { GameDetail } from "@/components/manage/game-detail";
 import { getGameCatalogEntry, getGameUsage } from "@/lib/days";
@@ -40,6 +41,8 @@ export default async function ManageGamePage({ params }: { params: Promise<{ id:
           <ChessAnalysisSection />
         </Suspense>
       ) : null}
+      {/* Keyed so games brought in by a sync show up here too. */}
+      {chessCharts ? <ChessDiaryCards key={chess.gameCount} /> : null}
       {showChess ? <ChessConnectCard gameId={id} status={chess} /> : null}
     </main>
   );

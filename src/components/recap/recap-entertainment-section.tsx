@@ -2,11 +2,14 @@ import { ChartCard } from "@/components/charts/chart-card";
 import type { RecapRankings } from "@/lib/recap-ranking";
 import { LeaderboardTable } from "@/components/charts/leaderboard";
 import { RecapStatCard } from "@/components/recap/recap-stat-card";
+import { TIME_CLASS_LABELS } from "@/lib/chess/charts";
+import type { ChessRecap } from "@/lib/chess/recap";
 import { MIN_DAYS_FOR_TOTAL, toRecapStat } from "@/lib/recap";
 import { entertainmentColumns } from "@/lib/leaderboards/entertainment";
 import { musicColumns, podcastColumns } from "@/lib/leaderboards/listens";
 import type { LeaderboardColumns, LeaderboardRow } from "@/lib/leaderboards/rows";
 import { sportsColumns } from "@/lib/leaderboards/sports";
+import { formatDate, formatPercent } from "@/lib/viz/format";
 import type { RecapEntertainment } from "@/lib/recap-entertainment";
 
 // The entertainment section of the recap report (issue #171, epic #130).
@@ -75,7 +78,7 @@ export function RecapEntertainmentSection({
     <ChartCard
       title="Entertainment"
       description={`What you watched, read, played and listened to in ${periodLabel}.`}
-      empty={tracked.length === 0}
+      empty={tracked.length === 0 && !entertainment.chess}
     >
       <div className="flex flex-col gap-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -111,6 +114,8 @@ export function RecapEntertainmentSection({
         ) : null}
 
         <RankingMovementNote rankings={entertainment.rankings} />
+
+        {entertainment.chess ? <ChessNote chess={entertainment.chess} /> : null}
 
         {pickTables.length > 0 ? (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -198,6 +203,43 @@ function RankingMovementNote({ rankings }: { rankings: RecapRankings }) {
           Ranking history doesn&apos;t reach back to this period.
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** The period in chess.com games (#716): rating change, best win and most
+ * played opening. */
+function ChessNote({ chess }: { chess: ChessRecap }) {
+  const { games, wins, ratings, bestWin, opening } = chess;
+  const plural = (n: number) => `${n.toLocaleString()} ${n === 1 ? "game" : "games"}`;
+  const lines = [
+    { label: "Played", text: `${plural(games)}, won ${formatPercent(wins / games)}` },
+    ...ratings.map(({ timeClass, before, after }) => ({
+      label: `${TIME_CLASS_LABELS[timeClass]} Elo`,
+      text:
+        before === null
+          ? `${after}, your first rating`
+          : before === after
+            ? `${after}, no change`
+            : `${after > before ? "up" : "down"} ${Math.abs(after - before)} (${before} to ${after})`,
+    })),
+    bestWin && {
+      label: "Best win",
+      text: `${bestWin.opponent} (${bestWin.opponentRating}), ${TIME_CLASS_LABELS[bestWin.timeClass]?.toLowerCase()} on ${formatDate(bestWin.date, "dayYear")}`,
+    },
+    opening && {
+      label: "Favorite opening",
+      text: `${opening.name}, ${plural(opening.games)}, won ${formatPercent(opening.wins / opening.games)}`,
+    },
+  ].filter((line) => line !== null);
+  return (
+    <div className="flex flex-col gap-1 border-t border-border/60 pt-4">
+      <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">Chess</p>
+      {lines.map(({ label, text }) => (
+        <p key={label} className="text-sm">
+          <span className="text-muted-foreground">{label}:</span> {text}
+        </p>
+      ))}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
   tvEpisodeWatches,
 } from "@/db/schema";
 import { addDays, parseDate, toDateString } from "@/lib/date";
+import { getChessRecap, type ChessRecap } from "@/lib/chess/recap";
 import { getDb } from "@/lib/db";
 import { MIN_LISTEN_MS } from "@/lib/music";
 import { MIN_DAYS_FOR_TOTAL, firstSeenInPeriod, type RecapPeriod } from "@/lib/recap";
@@ -447,13 +448,15 @@ export type RecapEntertainment = {
   picks: RecapTopPicks;
   /** How the movie and book rankings moved in the period (#660). */
   rankings: RecapRankings;
+  /** Null when no chess.com games were played (#716). */
+  chess: ChessRecap | null;
 };
 
 export async function getRecapEntertainment(
   period: RecapPeriod,
   prior: RecapPeriod
 ): Promise<RecapEntertainment> {
-  const [current, previous, movie, book, artist, genre, firstTimes, picks, rankings] = await Promise.all([
+  const [current, previous, movie, book, artist, genre, firstTimes, picks, rankings, chess] = await Promise.all([
     countsFor(period),
     countsFor(prior),
     topRankedMovie(period),
@@ -463,6 +466,7 @@ export async function getRecapEntertainment(
     firsts(period),
     topPicks(period),
     getRecapRankings(period),
+    getChessRecap(period),
   ]);
 
   const totals = (Object.keys(MEDIUM_LABELS) as RecapMediumKey[]).map((key) => ({
@@ -481,5 +485,6 @@ export async function getRecapEntertainment(
     firsts: firstTimes,
     picks,
     rankings,
+    chess,
   };
 }
