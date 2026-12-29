@@ -10,8 +10,9 @@ import { Modal } from "@/components/ui/modal";
 import { DurationInput } from "@/components/ui/duration-input";
 import { NameCatalogField } from "@/components/entry-forms/name-catalog-field";
 import { usePendingOpenMatch, type PendingOpen } from "@/lib/use-pending-open";
-import type { EntertainmentLocationTypeItem, SportsDivisionItem, SportsGameTypeItem, SportsSeasonItem } from "@/lib/catalog-admin";
+import type { EntertainmentLocationTypeItem, SportsDivisionItem, SportsGameTypeItem, SportsLeagueTypeItem, SportsSeasonItem } from "@/lib/catalog-admin";
 import type { SportCatalogItem, SportsLeagueItem, SportsTeamItem } from "@/lib/days";
+import { addToCatalog, addToScopedCatalog } from "@/lib/catalog-list";
 import { formatMatchup } from "@/lib/sports-matchup";
 import { compareSeasonsNewestFirst, latestSeasonName } from "@/lib/sports-season";
 
@@ -201,11 +202,15 @@ function NewSportModal({
 function NewLeagueModal({
   open,
   sportId,
+  leagueTypes,
+  onLeagueTypeCreated,
   onClose,
   onCreated,
 }: {
   open: boolean;
   sportId: number | null;
+  leagueTypes: SportsLeagueTypeItem[];
+  onLeagueTypeCreated: (item: SportsLeagueTypeItem) => void;
   onClose: () => void;
   onCreated: (item: SportsLeagueItem) => void;
 }) {
@@ -261,7 +266,15 @@ function NewLeagueModal({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="new-league-type">Type</Label>
-          <Input id="new-league-type" value={type} onChange={(e) => setType(e.target.value)} placeholder="college, pro…" />
+          <NameCatalogField
+            id="new-league-type"
+            value={type || null}
+            onChange={(value) => setType(value ?? "")}
+            items={leagueTypes}
+            onCreated={onLeagueTypeCreated}
+            apiPath="/api/sports-league-types"
+            modalTitle="New league type"
+          />
         </div>
         {error ? <span className="text-sm text-destructive">{error}</span> : null}
         <Button type="button" onClick={handleCreate} disabled={creating || !name.trim()}>
@@ -278,6 +291,7 @@ function NewTeamModal({
   defaultLeagueId,
   leagues,
   divisionsByLeague,
+  onDivisionCreated,
   onClose,
   onCreated,
 }: {
@@ -286,6 +300,7 @@ function NewTeamModal({
   defaultLeagueId: number | null;
   leagues: SportsLeagueItem[];
   divisionsByLeague: Record<number, SportsDivisionItem[]>;
+  onDivisionCreated: (leagueId: number, division: SportsDivisionItem) => void;
   onClose: () => void;
   onCreated: (item: SportsTeamItem) => void;
 }) {
@@ -293,6 +308,7 @@ function NewTeamModal({
   const [leagueId, setLeagueId] = useState<number | null>(defaultLeagueId);
   const [alias, setAlias] = useState("");
   const [homeLocation, setHomeLocation] = useState("");
+  const [color, setColor] = useState("");
   const [division, setDivision] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -304,6 +320,7 @@ function NewTeamModal({
     setLeagueId(defaultLeagueId);
     setAlias("");
     setHomeLocation("");
+    setColor("");
     setDivision("");
     setError(null);
   }
@@ -321,7 +338,7 @@ function NewTeamModal({
           leagueId,
           alias: alias.trim() || null,
           homeLocation: homeLocation.trim() || null,
-          color: null,
+          color: color.trim() || null,
           division: division || null,
         }),
       });
@@ -376,19 +393,18 @@ function NewTeamModal({
         ) : null}
         <div className="space-y-1.5">
           <Label htmlFor="new-team-division">Division</Label>
-          <Select
+          <NameCatalogField
             id="new-team-division"
-            value={division}
-            onChange={(e) => setDivision(e.target.value)}
+            value={division || null}
+            onChange={(value) => setDivision(value ?? "")}
+            items={divisionOptions}
+            onCreated={(item) => {
+              if (leagueId !== null) onDivisionCreated(leagueId, { ...item, leagueId });
+            }}
+            apiPath={`/api/sports-leagues/${leagueId}/divisions`}
+            modalTitle="New division"
             disabled={leagueId === null}
-          >
-            <option value="">None</option>
-            {divisionOptions.map((d) => (
-              <option key={d.id} value={d.name}>
-                {d.name}
-              </option>
-            ))}
-          </Select>
+          />
           {leagueId === null ? (
             <p className="text-xs text-muted-foreground">Pick a league to set a division.</p>
           ) : null}
@@ -400,6 +416,17 @@ function NewTeamModal({
         <div className="space-y-1.5">
           <Label htmlFor="new-team-location">Home location</Label>
           <Input id="new-team-location" value={homeLocation} onChange={(e) => setHomeLocation(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="new-team-color">Color</Label>
+          <Input
+            id="new-team-color"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+            placeholder="#xxxxxx"
+            pattern="^#[0-9a-fA-F]{6}$"
+            title="Use format #xxxxxx"
+          />
         </div>
         {error ? <span className="text-sm text-destructive">{error}</span> : null}
         <Button type="button" onClick={handleCreate} disabled={creating || !name.trim()}>
@@ -509,6 +536,9 @@ function SportsWatchDetailModal({
   seasonsByLeague,
   onSeasonCreated,
   divisionsByLeague,
+  onDivisionCreated,
+  leagueTypes,
+  onLeagueTypeCreated,
   onClose,
   onSave,
   onLeagueCreated,
@@ -524,6 +554,9 @@ function SportsWatchDetailModal({
   onGameTypeCreated: (item: SportsGameTypeItem) => void;
   seasonsByLeague: Record<number, SportsSeasonItem[]>;
   divisionsByLeague: Record<number, SportsDivisionItem[]>;
+  onDivisionCreated: (leagueId: number, division: SportsDivisionItem) => void;
+  leagueTypes: SportsLeagueTypeItem[];
+  onLeagueTypeCreated: (item: SportsLeagueTypeItem) => void;
   onSeasonCreated: (leagueId: number, season: SportsSeasonItem) => void;
   onClose: () => void;
   onSave: (value: Omit<SportsRow, "sportId">) => void;
@@ -576,6 +609,15 @@ function SportsWatchDetailModal({
     onClose();
   }
 
+  // Shared by the league select and "+ New" league (#706), so both move the
+  // season along. A new watch follows its league: seasons are per league, so
+  // the previous league's season wouldn't be in this list.
+  function selectLeague(nextLeagueId: number | null) {
+    setDirty(true);
+    setLeagueId(nextLeagueId);
+    if (!initial) setSeason(defaultSeasonFor(seasonsByLeague, nextLeagueId));
+  }
+
   if (!sport) return null;
 
   // Newest first, so the season a new watch defaults to is the top entry.
@@ -604,14 +646,7 @@ function SportsWatchDetailModal({
             <Select
               id="sports-detail-league"
               value={leagueId ?? ""}
-              onChange={(e) => {
-                const nextLeagueId = e.target.value ? Number(e.target.value) : null;
-                setDirty(true);
-                setLeagueId(nextLeagueId);
-                // A new watch follows its league: seasons are per league, so
-                // the previous league's season wouldn't be in this list.
-                if (!initial) setSeason(defaultSeasonFor(seasonsByLeague, nextLeagueId));
-              }}
+              onChange={(e) => selectLeague(e.target.value ? Number(e.target.value) : null)}
             >
               <option value="">None</option>
               {sport.leagues.map((l) => (
@@ -778,18 +813,25 @@ function SportsWatchDetailModal({
       <NewLeagueModal
         open={newLeagueOpen}
         sportId={sport.id}
+        leagueTypes={leagueTypes}
+        onLeagueTypeCreated={onLeagueTypeCreated}
         onClose={() => setNewLeagueOpen(false)}
         onCreated={(league) => {
           onLeagueCreated(sport.id, league);
-          setLeagueId(league.id);
+          selectLeague(league.id);
         }}
       />
+      {/* Keyed by league: the modal reads its default league once, on mount,
+          so without this it kept offering whichever league was selected when
+          this form opened (#706). */}
       <NewTeamModal
+        key={leagueId ?? "none"}
         open={newTeamOpen}
         sportId={sport.id}
         defaultLeagueId={leagueId}
         leagues={sport.leagues}
         divisionsByLeague={divisionsByLeague}
+        onDivisionCreated={onDivisionCreated}
         onClose={() => setNewTeamOpen(false)}
         onCreated={(team) => {
           onTeamCreated(sport.id, team);
@@ -837,7 +879,8 @@ export function SportsSection({
   onLocationTypeCreated,
   gameTypes: initialGameTypes,
   seasonsByLeague: initialSeasonsByLeague,
-  divisionsByLeague,
+  divisionsByLeague: initialDivisionsByLeague,
+  leagueTypes: initialLeagueTypes,
   rows,
   onRowsChange,
   pendingOpen,
@@ -848,6 +891,7 @@ export function SportsSection({
   gameTypes: SportsGameTypeItem[];
   seasonsByLeague: Record<number, SportsSeasonItem[]>;
   divisionsByLeague: Record<number, SportsDivisionItem[]>;
+  leagueTypes: SportsLeagueTypeItem[];
   rows: SportsRow[];
   onRowsChange: (rows: SportsRow[]) => void;
   pendingOpen: PendingOpen;
@@ -855,6 +899,8 @@ export function SportsSection({
   const [items, setItems] = useState<SportsCatalogEntry[]>(catalog);
   const [gameTypes, setGameTypes] = useState(initialGameTypes);
   const [seasonsByLeague, setSeasonsByLeague] = useState(initialSeasonsByLeague);
+  const [divisionsByLeague, setDivisionsByLeague] = useState(initialDivisionsByLeague);
+  const [leagueTypes, setLeagueTypes] = useState(initialLeagueTypes);
   const [newSportOpen, setNewSportOpen] = useState(false);
   const [detail, setDetail] = useState<{ sport: SportsCatalogEntry; leagueId: number | null; editIndex: number | null } | null>(
     null
@@ -883,18 +929,15 @@ export function SportsSection({
   }
 
   function handleLeagueCreated(sportId: number, league: SportsLeagueItem) {
-    updateCatalogSport(sportId, (s) => ({ ...s, leagues: [...s.leagues, league] }));
+    updateCatalogSport(sportId, (s) => ({ ...s, leagues: addToCatalog(s.leagues, league) }));
   }
 
   function handleTeamCreated(sportId: number, team: SportsTeamItem) {
-    updateCatalogSport(sportId, (s) => ({ ...s, teams: [...s.teams, team] }));
+    updateCatalogSport(sportId, (s) => ({ ...s, teams: addToCatalog(s.teams, team) }));
   }
 
   function handleSeasonCreated(leagueId: number, season: SportsSeasonItem) {
-    setSeasonsByLeague((prev) => ({
-      ...prev,
-      [leagueId]: [...(prev[leagueId] ?? []), season].sort((a, b) => a.name.localeCompare(b.name)),
-    }));
+    setSeasonsByLeague((prev) => addToScopedCatalog(prev, leagueId, season));
   }
 
   function openForEdit(index: number) {
@@ -968,10 +1011,15 @@ export function SportsSection({
         locationTypes={locationTypes}
         onLocationTypeCreated={onLocationTypeCreated}
         gameTypes={gameTypes}
-        onGameTypeCreated={(item) => setGameTypes((prev) => [...prev, item].sort((a, b) => a.name.localeCompare(b.name)))}
+        onGameTypeCreated={(item) => setGameTypes((prev) => addToCatalog(prev, item))}
         seasonsByLeague={seasonsByLeague}
         onSeasonCreated={handleSeasonCreated}
         divisionsByLeague={divisionsByLeague}
+        onDivisionCreated={(leagueId, division) =>
+          setDivisionsByLeague((prev) => addToScopedCatalog(prev, leagueId, division))
+        }
+        leagueTypes={leagueTypes}
+        onLeagueTypeCreated={(item) => setLeagueTypes((prev) => addToCatalog(prev, item))}
         onClose={() => setDetail(null)}
         onSave={saveDetail}
         onLeagueCreated={handleLeagueCreated}

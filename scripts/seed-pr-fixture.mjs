@@ -565,6 +565,7 @@ async function seedFixture(client) {
   await insertId("sports_seasons", ["league_id", "name"], [leagueId, "2025-26"]);
   await insertId("sports_divisions", ["league_id", "name"], [leagueId, "Fixture Division"]);
   await insertId("sports_game_types", ["name"], ["Regular Season"]);
+  await insertId("sports_league_types", ["name"], ["Professional"]);
   for (let i = 0; i < 5; i++) {
     await insert(
       `INSERT INTO sports_watches (sport_id, league_id, season, game_type, home_team_id, away_team_id, date, watched_live, duration_minutes, location_type) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,

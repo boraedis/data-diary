@@ -11,20 +11,21 @@ import { CatalogUsageHistory } from "@/components/manage/catalog-usage-history";
 import { DeleteCatalogItem } from "@/components/manage/delete-catalog-item";
 import { formatDuration, formatHoursTotal } from "@/lib/viz/format";
 import type { GameCatalogItem, GameUsage } from "@/lib/days";
-import type { GameCategoryItem, GameSubcategoryItem } from "@/lib/catalog-admin";
+import { GameCategoryFields, type GameCategoryWithSubcategories } from "@/components/entry-forms/game-category-fields";
 import { PrevalenceChart } from "@/components/manage/prevalence-chart";
 
 export function GameDetail({
   game: initial,
   usage,
-  categories,
+  categories: initialCategories,
 }: {
   game: GameCatalogItem;
   usage: GameUsage;
-  categories: (GameCategoryItem & { subcategories: GameSubcategoryItem[] })[];
+  categories: GameCategoryWithSubcategories[];
 }) {
   const router = useRouter();
   const [game, setGame] = useState(initial);
+  const [categories, setCategories] = useState(initialCategories);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(initial.name);
   const [type, setType] = useState(initial.type ?? "");
@@ -35,9 +36,6 @@ export function GameDetail({
   // Sessions with no duration recorded add nothing rather than blocking the
   // total, so it reads as "time logged", not "time played".
   const totalMinutes = usage.sessions.reduce((sum, s) => sum + (s.durationMinutes ?? 0), 0);
-
-  const typeNames = categories.map((c) => c.name);
-  const subtypeNames = categories.flatMap((c) => c.subcategories.map((s) => s.name));
 
   function cancelEdit() {
     setName(game.name);
@@ -94,29 +92,17 @@ export function GameDetail({
                 <Label htmlFor="game-detail-name">Name</Label>
                 <Input id="game-detail-name" value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="game-detail-type">Category</Label>
-                <Input id="game-detail-type" list="game-detail-type-options" value={type} onChange={(e) => setType(e.target.value)} />
-                <datalist id="game-detail-type-options">
-                  {typeNames.map((n) => (
-                    <option key={n} value={n} />
-                  ))}
-                </datalist>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="game-detail-subtype">Subcategory</Label>
-                <Input
-                  id="game-detail-subtype"
-                  list="game-detail-subtype-options"
-                  value={subtype}
-                  onChange={(e) => setSubtype(e.target.value)}
-                />
-                <datalist id="game-detail-subtype-options">
-                  {subtypeNames.map((n) => (
-                    <option key={n} value={n} />
-                  ))}
-                </datalist>
-              </div>
+              <GameCategoryFields
+                idPrefix="game-detail"
+                categories={categories}
+                onCategoriesChange={setCategories}
+                category={type || null}
+                subcategory={subtype || null}
+                onChange={(next) => {
+                  setType(next.category ?? "");
+                  setSubtype(next.subcategory ?? "");
+                }}
+              />
               {error ? <span className="text-sm text-destructive">{error}</span> : null}
               <div className="flex gap-2">
                 <Button type="button" onClick={handleSave} disabled={saving}>

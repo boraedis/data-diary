@@ -10,8 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
 import { DeleteCatalogItem } from "@/components/manage/delete-catalog-item";
 import { SportsWatchHistoryList } from "@/components/manage/sports-watch-history-list";
+import { NameCatalogField } from "@/components/entry-forms/name-catalog-field";
+import { addToCatalog } from "@/lib/catalog-list";
 import type { SportCatalogItem, SportsLeagueItem, SportsLeagueUsage } from "@/lib/days";
-import type { SportsDivisionItem, SportsDivisionUsage, SportsSeasonItem, SportsSeasonUsage } from "@/lib/catalog-admin";
+import type { SportsDivisionItem, SportsDivisionUsage, SportsLeagueTypeItem, SportsSeasonItem, SportsSeasonUsage } from "@/lib/catalog-admin";
 import { PrevalenceChart } from "@/components/manage/prevalence-chart";
 
 type SeasonWithUsage = SportsSeasonItem & { usage: SportsSeasonUsage };
@@ -366,15 +368,18 @@ export function SportsLeagueDetail({
   usage,
   seasons: initialSeasons,
   divisions: initialDivisions,
+  leagueTypes: initialLeagueTypes,
 }: {
   sport: SportCatalogItem;
   league: SportsLeagueItem;
   usage: SportsLeagueUsage;
   seasons: SeasonWithUsage[];
   divisions: DivisionWithUsage[];
+  leagueTypes: SportsLeagueTypeItem[];
 }) {
   const router = useRouter();
   const [league, setLeague] = useState(initial);
+  const [leagueTypes, setLeagueTypes] = useState(initialLeagueTypes);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(initial.name);
   const [type, setType] = useState(initial.type ?? "");
@@ -444,11 +449,14 @@ export function SportsLeagueDetail({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="league-type">Type</Label>
-                <Input
+                <NameCatalogField
                   id="league-type"
-                  value={type}
-                  onChange={(e) => setType(e.target.value)}
-                  placeholder="college, pro…"
+                  value={type || null}
+                  onChange={(value) => setType(value ?? "")}
+                  items={leagueTypes}
+                  onCreated={(item) => setLeagueTypes((prev) => addToCatalog(prev, item))}
+                  apiPath="/api/sports-league-types"
+                  modalTitle="New league type"
                 />
               </div>
               {error ? <span className="text-sm text-destructive">{error}</span> : null}

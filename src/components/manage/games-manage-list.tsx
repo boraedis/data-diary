@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CatalogBrowser } from "@/components/manage/catalog-browser";
 import { NewGameModal } from "@/components/manage/new-game-modal";
+import type { GameCategoryWithSubcategories } from "@/components/entry-forms/game-category-fields";
+import { addToCatalog } from "@/lib/catalog-list";
 import type { GameCatalogItem } from "@/lib/days";
-import type { GameCategoryItem, GameSubcategoryItem } from "@/lib/catalog-admin";
 import type { SearchItem } from "@/components/entry-forms/search-panel";
 
 function toSearchItem(item: GameCatalogItem): SearchItem {
@@ -14,12 +15,13 @@ function toSearchItem(item: GameCatalogItem): SearchItem {
 
 export function GamesManageList({
   initial,
-  categories,
+  categories: initialCategories,
 }: {
   initial: GameCatalogItem[];
-  categories: (GameCategoryItem & { subcategories: GameSubcategoryItem[] })[];
+  categories: GameCategoryWithSubcategories[];
 }) {
   const [items, setItems] = useState(initial);
+  const [categories, setCategories] = useState(initialCategories);
   const [modalOpen, setModalOpen] = useState(false);
 
   return (
@@ -38,8 +40,9 @@ export function GamesManageList({
       <NewGameModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        onCreated={(item) => setItems((prev) => [...prev, item].sort((a, b) => a.name.localeCompare(b.name)))}
+        onCreated={(item) => setItems((prev) => addToCatalog(prev, item))}
         categories={categories}
+        onCategoriesChange={setCategories}
       />
     </div>
   );

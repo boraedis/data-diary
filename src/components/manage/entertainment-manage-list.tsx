@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { CatalogBrowser } from "@/components/manage/catalog-browser";
 import { NewEntertainmentModal } from "@/components/manage/new-entertainment-modal";
 import { NewEntertainmentKindModal } from "@/components/manage/new-entertainment-kind-modal";
+import { addToCatalog } from "@/lib/catalog-list";
 import type { EntertainmentCatalogItem } from "@/lib/days";
 import type { EntertainmentKindItem } from "@/lib/catalog-admin";
 import type { SearchItem } from "@/components/entry-forms/search-panel";
@@ -52,11 +53,12 @@ export function EntertainmentManageList({
         onClose={() => setModalOpen(false)}
         onCreated={(item) => setItems((prev) => [...prev, item].sort((a, b) => a.title.localeCompare(b.title)))}
         kinds={kinds}
+        onKindCreated={(kind) => setKinds((prev) => addToCatalog(prev, kind))}
       />
       <NewEntertainmentKindModal
         open={kindModalOpen}
         onClose={() => setKindModalOpen(false)}
-        onCreated={(kind) => setKinds((prev) => [...prev, kind])}
+        onCreated={(kind) => setKinds((prev) => addToCatalog(prev, kind))}
       />
     </div>
   );

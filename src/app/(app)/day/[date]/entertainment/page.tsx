@@ -18,6 +18,7 @@ import {
   listGameDeviceTypes,
   listSportsDivisionsByLeague,
   listSportsGameTypes,
+  listSportsLeagueTypes,
   listSportsSeasonsByLeague,
 } from "@/lib/catalog-admin";
 import type { SportsDivisionItem, SportsSeasonItem } from "@/lib/catalog-admin";
@@ -47,6 +48,7 @@ export default async function EntertainmentEntryPage({
     entertainmentKinds,
     locationTypes,
     sportsGameTypes,
+    sportsLeagueTypes,
   ] = await Promise.all([
     loadDay(date),
     listMoviesCatalog(),
@@ -60,6 +62,7 @@ export default async function EntertainmentEntryPage({
     listEntertainmentKinds(),
     listEntertainmentLocationTypes(),
     listSportsGameTypes(),
+    listSportsLeagueTypes(),
   ]);
 
   const leagueIds = sportsCatalog.flatMap((sport) => sport.leagues.map((l) => l.id));
@@ -93,6 +96,7 @@ export default async function EntertainmentEntryPage({
         sportsGameTypes={sportsGameTypes}
         sportsSeasonsByLeague={sportsSeasonsByLeague}
         sportsDivisionsByLeague={sportsDivisionsByLeague}
+        sportsLeagueTypes={sportsLeagueTypes}
       />
     </main>
   );

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
+import { NameCatalogField } from "@/components/entry-forms/name-catalog-field";
 import type { EntertainmentCatalogItem } from "@/lib/days";
 import type { EntertainmentKindItem } from "@/lib/catalog-admin";
 
@@ -21,21 +21,26 @@ export function NewEntertainmentModal({
   onClose,
   onCreated,
   kinds,
+  onKindCreated,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: (item: EntertainmentCatalogItem) => void;
   kinds: EntertainmentKindItem[];
+  onKindCreated: (kind: EntertainmentKindItem) => void;
 }) {
   const customKinds = kinds.filter((k) => !k.isSystem);
-  const [kindId, setKindId] = useState<number | null>(customKinds[0]?.id ?? null);
+  // By name rather than id so a kind added from "+ New" can be selected
+  // before the new row has reached the `kinds` prop; names are unique.
+  const [kindName, setKindName] = useState<string | null>(customKinds[0]?.name ?? null);
+  const kindId = customKinds.find((k) => k.name === kindName)?.id ?? null;
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function reset() {
-    setKindId(customKinds[0]?.id ?? null);
+    setKindName(customKinds[0]?.name ?? null);
     setTitle("");
     setDetail("");
     setError(null);
@@ -75,51 +80,43 @@ export function NewEntertainmentModal({
       }}
       title="New entertainment"
     >
-      {customKinds.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Movie/TV show/Sport/Book/Game each have their own page — add it from there instead. To log something
-          else, add a custom kind first (the &ldquo;+ New kind&rdquo; button above).
-        </p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="manage-new-entertainment-kind">Kind</Label>
-            <Select
-              id="manage-new-entertainment-kind"
-              value={kindId ?? ""}
-              onChange={(e) => setKindId(e.target.value ? Number(e.target.value) : null)}
-            >
-              {customKinds.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="manage-new-entertainment-title">Title</Label>
-            <Input
-              id="manage-new-entertainment-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              autoFocus
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="manage-new-entertainment-detail">Detail</Label>
-            <Input
-              id="manage-new-entertainment-detail"
-              value={detail}
-              onChange={(e) => setDetail(e.target.value)}
-              placeholder="year, author, platform…"
-            />
-          </div>
-          {error ? <span className="text-sm text-destructive">{error}</span> : null}
-          <Button type="button" onClick={handleCreate} disabled={creating || !title.trim() || kindId === null}>
-            {creating ? "Adding…" : "Add"}
-          </Button>
+      <div className="flex flex-col gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="manage-new-entertainment-kind">Kind</Label>
+          <NameCatalogField
+            id="manage-new-entertainment-kind"
+            value={kindName}
+            onChange={setKindName}
+            items={customKinds}
+            onCreated={(item) => onKindCreated({ ...item, isSystem: false })}
+            apiPath="/api/entertainment-kinds"
+            modalTitle="New kind"
+            emptyLabel="— Select kind —"
+          />
         </div>
-      )}
+        <div className="space-y-1.5">
+          <Label htmlFor="manage-new-entertainment-title">Title</Label>
+          <Input
+            id="manage-new-entertainment-title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            autoFocus
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="manage-new-entertainment-detail">Detail</Label>
+          <Input
+            id="manage-new-entertainment-detail"
+            value={detail}
+            onChange={(e) => setDetail(e.target.value)}
+            placeholder="year, author, platform…"
+          />
+        </div>
+        {error ? <span className="text-sm text-destructive">{error}</span> : null}
+        <Button type="button" onClick={handleCreate} disabled={creating || !title.trim() || kindId === null}>
+          {creating ? "Adding…" : "Add"}
+        </Button>
+      </div>
     </Modal>
   );
 }

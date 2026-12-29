@@ -5,6 +5,7 @@ import {
   getSportsDivisionUsage,
   getSportsSeasonUsage,
   listSportsDivisionsByLeague,
+  listSportsLeagueTypes,
   listSportsSeasonsByLeague,
 } from "@/lib/catalog-admin";
 
@@ -23,11 +24,12 @@ export default async function SportsLeagueDetailPage({ params }: { params: Promi
     return;
   }
 
-  const [sport, usage, seasonList, divisionList] = await Promise.all([
+  const [sport, usage, seasonList, divisionList, leagueTypes] = await Promise.all([
     getSport(league.sportId),
     getSportsLeagueUsage(id),
     listSportsSeasonsByLeague(id),
     listSportsDivisionsByLeague(id),
+    listSportsLeagueTypes(),
   ]);
   if (!sport) {
     notFound();
@@ -40,7 +42,14 @@ export default async function SportsLeagueDetailPage({ params }: { params: Promi
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-8 md:max-w-2xl md:gap-6 md:py-12">
-      <SportsLeagueDetail sport={sport} league={league} usage={usage} seasons={seasons} divisions={divisions} />
+      <SportsLeagueDetail
+        sport={sport}
+        league={league}
+        usage={usage}
+        seasons={seasons}
+        divisions={divisions}
+        leagueTypes={leagueTypes}
+      />
     </main>
   );
 }

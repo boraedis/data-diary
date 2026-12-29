@@ -59,10 +59,10 @@ function toSearchItem(place: PlaceCatalogItem): SearchItem {
  * address, and category/subcategory. Issue #72: category/subcategory are
  * now sourced from the real DB catalogs (place_categories/place_
  * subcategories, via the `categories` prop) instead of free text, matching
- * src/components/manage/new-place-modal.tsx's datalist-backed version —
+ * src/components/manage/new-place-modal.tsx's selects —
  * `category`/`subcategory` still land as free-text strings on the `places`
  * row either way (see the schema comment on the `places` table), so this
- * only changes what the input suggests, not the column type.
+ * only changes what the form offers, not the column type.
  *
  * Parent IS a real picker here (not free text) — a place can only be
  * top-level with category/subcategory "Region" → "Country" (which also

@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { DurationInput } from "@/components/ui/duration-input";
+import { GameCategoryFields, type GameCategoryWithSubcategories } from "@/components/entry-forms/game-category-fields";
 import { NameCatalogField } from "@/components/entry-forms/name-catalog-field";
 import { usePendingOpenMatch, type PendingOpen } from "@/lib/use-pending-open";
-import type { EntertainmentLocationTypeItem, GameCategoryItem, GameDeviceTypeItem, GameSubcategoryItem } from "@/lib/catalog-admin";
+import type { EntertainmentLocationTypeItem, GameDeviceTypeItem } from "@/lib/catalog-admin";
 import type { GameCatalogItem } from "@/lib/days";
+import { addToCatalog } from "@/lib/catalog-list";
 
 export type GameRow = {
   gameId: number;
@@ -19,29 +21,27 @@ export type GameRow = {
   locationType: string | null;
 };
 
-/** "+ New game" catalog-creation modal — name plus an optional type/
- * subtype, sourced from the real gameCategories/gameSubcategories catalogs
- * (issue #68) the same datalist-backed way NewPlaceModal sources places'
- * category/subcategory, rather than a free-typed field. */
+/** "+ New game" catalog-creation modal — name plus an optional category/
+ * subcategory, picked from (or added to) the real catalogs via the
+ * GameCategoryFields every game form shares (#706). */
 function NewGameModal({
   open,
   onClose,
   onCreated,
   categories,
+  onCategoriesChange,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: (item: GameCatalogItem) => void;
-  categories: (GameCategoryItem & { subcategories: GameSubcategoryItem[] })[];
+  categories: GameCategoryWithSubcategories[];
+  onCategoriesChange: Dispatch<SetStateAction<GameCategoryWithSubcategories[]>>;
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState("");
   const [subtype, setSubtype] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const typeNames = categories.map((c) => c.name);
-  const subtypeNames = categories.flatMap((c) => c.subcategories.map((s) => s.name));
 
   function reset() {
     setName("");
@@ -89,29 +89,17 @@ function NewGameModal({
           <Label htmlFor="new-game-name">Name</Label>
           <Input id="new-game-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="new-game-type">Category</Label>
-          <Input id="new-game-type" list="new-game-type-options" value={type} onChange={(e) => setType(e.target.value)} />
-          <datalist id="new-game-type-options">
-            {typeNames.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="new-game-subtype">Subcategory</Label>
-          <Input
-            id="new-game-subtype"
-            list="new-game-subtype-options"
-            value={subtype}
-            onChange={(e) => setSubtype(e.target.value)}
-          />
-          <datalist id="new-game-subtype-options">
-            {subtypeNames.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
-        </div>
+        <GameCategoryFields
+          idPrefix="new-game"
+          categories={categories}
+          onCategoriesChange={onCategoriesChange}
+          category={type || null}
+          subcategory={subtype || null}
+          onChange={(next) => {
+            setType(next.category ?? "");
+            setSubtype(next.subcategory ?? "");
+          }}
+        />
         {error ? <span className="text-sm text-destructive">{error}</span> : null}
         <Button type="button" onClick={handleCreate} disabled={creating || !name.trim()}>
           {creating ? "Adding…" : "Add"}
@@ -209,7 +197,7 @@ function GameSessionDetailModal({
  * other-entertainment-section.tsx's shape (issue #68). */
 export function GamesSection({
   catalog,
-  categories,
+  categories: initialCategories,
   deviceTypes: initialDeviceTypes,
   locationTypes,
   onLocationTypeCreated,
@@ -218,7 +206,7 @@ export function GamesSection({
   pendingOpen,
 }: {
   catalog: GameCatalogItem[];
-  categories: (GameCategoryItem & { subcategories: GameSubcategoryItem[] })[];
+  categories: GameCategoryWithSubcategories[];
   deviceTypes: GameDeviceTypeItem[];
   locationTypes: EntertainmentLocationTypeItem[];
   onLocationTypeCreated: (item: EntertainmentLocationTypeItem) => void;
@@ -227,6 +215,7 @@ export function GamesSection({
   pendingOpen: PendingOpen;
 }) {
   const [items, setItems] = useState<GameCatalogItem[]>(catalog);
+  const [categories, setCategories] = useState(initialCategories);
   const [deviceTypes, setDeviceTypes] = useState<GameDeviceTypeItem[]>(initialDeviceTypes);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [detail, setDetail] = useState<{ game: GameCatalogItem; editIndex: number | null } | null>(null);
@@ -240,12 +229,12 @@ export function GamesSection({
   }
 
   function handleCreated(item: GameCatalogItem) {
-    setItems((prev) => [...prev, item].sort((a, b) => a.name.localeCompare(b.name)));
+    setItems((prev) => addToCatalog(prev, item));
     setDetail({ game: item, editIndex: null });
   }
 
   function handleDeviceTypeCreated(item: GameDeviceTypeItem) {
-    setDeviceTypes((prev) => (prev.some((d) => d.id === item.id) ? prev : [...prev, item].sort((a, b) => a.name.localeCompare(b.name))));
+    setDeviceTypes((prev) => addToCatalog(prev, item));
   }
 
   function openForEdit(index: number) {
@@ -303,7 +292,13 @@ export function GamesSection({
         })}
       </CardContent>
 
-      <NewGameModal open={newModalOpen} onClose={() => setNewModalOpen(false)} onCreated={handleCreated} categories={categories} />
+      <NewGameModal
+        open={newModalOpen}
+        onClose={() => setNewModalOpen(false)}
+        onCreated={handleCreated}
+        categories={categories}
+        onCategoriesChange={setCategories}
+      />
 
       <GameSessionDetailModal
         key={detail ? `${detail.game.id}-${detail.editIndex ?? "new"}` : "closed"}

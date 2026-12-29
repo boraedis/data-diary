@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { DeleteCatalogItem } from "@/components/manage/delete-catalog-item";
 import { SportsWatchHistoryList } from "@/components/manage/sports-watch-history-list";
+import { NameCatalogField } from "@/components/entry-forms/name-catalog-field";
+import { addToScopedCatalog } from "@/lib/catalog-list";
 import type { SportCatalogItem, SportsLeagueItem, SportsTeamItem, SportsTeamUsage } from "@/lib/days";
 import type { SportsDivisionItem } from "@/lib/catalog-admin";
 import { PrevalenceChart } from "@/components/manage/prevalence-chart";
@@ -21,7 +23,7 @@ export function SportsTeamDetail({
   sport,
   team: initial,
   leagues,
-  divisionsByLeague,
+  divisionsByLeague: initialDivisionsByLeague,
   usage,
 }: {
   sport: SportCatalogItem;
@@ -32,6 +34,7 @@ export function SportsTeamDetail({
 }) {
   const router = useRouter();
   const [team, setTeam] = useState(initial);
+  const [divisionsByLeague, setDivisionsByLeague] = useState(initialDivisionsByLeague);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(initial.name);
   const [leagueId, setLeagueId] = useState<number | null>(initial.leagueId);
@@ -136,22 +139,20 @@ export function SportsTeamDetail({
               ) : null}
               <div className="space-y-1.5">
                 <Label htmlFor="team-division">Division</Label>
-                <Select
+                <NameCatalogField
                   id="team-division"
-                  value={division}
-                  onChange={(e) => setDivision(e.target.value)}
+                  value={division || null}
+                  onChange={(value) => setDivision(value ?? "")}
+                  items={divisionOptions}
+                  onCreated={(item) => {
+                    if (leagueId !== null) {
+                      setDivisionsByLeague((prev) => addToScopedCatalog(prev, leagueId, { ...item, leagueId }));
+                    }
+                  }}
+                  apiPath={`/api/sports-leagues/${leagueId}/divisions`}
+                  modalTitle="New division"
                   disabled={leagueId === null}
-                >
-                  <option value="">None</option>
-                  {division.trim() !== "" && !divisionOptions.some((d) => d.name === division) ? (
-                    <option value={division}>{division}</option>
-                  ) : null}
-                  {divisionOptions.map((d) => (
-                    <option key={d.id} value={d.name}>
-                      {d.name}
-                    </option>
-                  ))}
-                </Select>
+                />
                 {leagueId === null ? (
                   <p className="text-xs text-muted-foreground">Pick a league to set a division.</p>
                 ) : null}
