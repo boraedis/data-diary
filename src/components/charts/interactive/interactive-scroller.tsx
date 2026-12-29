@@ -344,6 +344,20 @@ function Minimap({
   selection: [Date, Date] | null;
   onBrush: (domain: [Date, Date] | null) => void;
 }) {
+  // The strip must not be rebuilt when the selection changes (#722): each
+  // move of a drag changes it, and a drag that outlives its own <svg>
+  // measures the pointer from the wrong origin, ending past where it was
+  // let go. So `selection` stays out of useD3's deps below. The effect
+  // after it slides the existing brush instead, and this ref lets a rebuild
+  // for another reason (a resize) put the selection back. Declared before
+  // useD3 so it's current when that runs.
+  const selectionRef = useRef(selection);
+  useEffect(() => {
+    selectionRef.current = selection;
+  }, [selection]);
+  const moveBrushRef = useRef<((domain: [Date, Date] | null) => void) | null>(null);
+  const draggingRef = useRef(false);
+
   const ref = useD3<SVGSVGElement>(
     (svg) => {
       const innerWidth = width - DEFAULT_MARGIN.left - DEFAULT_MARGIN.right;
@@ -401,7 +415,7 @@ function Minimap({
           [0, 0],
           [innerWidth, innerHeight],
         ])
-        .on("brush end", (event: d3.D3BrushEvent<unknown>) => {
+        .on("start brush end", (event: d3.D3BrushEvent<unknown>) => {
           // `event.sourceEvent` is only set for a REAL user gesture (mouse/
           // touch) — d3-brush also fires this same "brush"/"end" dispatch
           // for the programmatic `brush.move(...)` call a few lines below
@@ -410,22 +424,27 @@ function Minimap({
           // this guard, that sync call re-invokes this handler, which calls
           // onBrush, which updates the parent's visibleDomain state, which
           // re-renders this component with a new `selection` prop, which
-          // re-runs this whole effect and calls `.move()` again — an
+          // calls `.move()` again — an
           // infinite render loop (found live: panning the main plot
           // crashed the page with "Maximum update depth exceeded").
           if (!event.sourceEvent) return;
+          draggingRef.current = event.type !== "end";
+          if (event.type === "start") return;
           if (!event.selection) {
             onBrush(null);
             return;
           }
           const [x0, x1] = event.selection as [number, number];
+          // Dragged back to where it began: no range to show yet.
+          if (x1 <= x0) return;
           onBrush([x.invert(x0), x.invert(x1)]);
         });
 
       const brushG = g.append("g").call(brush);
-      if (selection) {
-        brushG.call(brush.move, [x(selection[0]), x(selection[1])]);
-      }
+      const moveBrush = (domain: [Date, Date] | null) =>
+        brushG.call(brush.move, domain && [x(domain[0]), x(domain[1])]);
+      moveBrushRef.current = moveBrush;
+      moveBrush(selectionRef.current);
       // The brush selection reads as "this chart's own zoomed window," so
       // it takes the PRIMARY (first) series' own color — weight's violet,
       // happiness's green — rather than a hardcoded chart-1, which read as
@@ -434,21 +453,30 @@ function Minimap({
       const brushColor = smoothedSeries[0]?.color ?? "var(--chart-1)";
       brushG.selectAll(".selection").attr("fill", brushColor).attr("fill-opacity", 0.15).attr("stroke", brushColor);
     },
-    // `onBrush` deliberately excluded — see InteractiveLine's Overview for
-    // why (would rebuild the brush, and drop an in-progress drag, on every
-    // state update the brush itself causes).
-    [smoothedSeries, regions, width, fullDomain[0].getTime(), fullDomain[1].getTime(), selection?.[0]?.getTime(), selection?.[1]?.getTime()],
+    // `onBrush` deliberately excluded: it's a state setter, and a rebuild
+    // mid-drag is what this component has to avoid (above).
+    [smoothedSeries, regions, width, fullDomain[0].getTime(), fullDomain[1].getTime()],
   );
+
+  // Follows zooming on the main plot. Not mid-drag, when the brush is
+  // already where the pointer put it.
+  useEffect(() => {
+    if (!draggingRef.current) moveBrushRef.current?.(selection);
+  }, [selection]);
 
   return <svg ref={ref} />;
 }
+
+/** Module-level, so leaving `regions` out doesn't look like a new value on
+ * every render. */
+const NO_REGIONS: InteractiveScrollerRegion[] = [];
 
 export function InteractiveScroller({
   series,
   width,
   height,
   movingAverageWindow = DEFAULT_MOVING_AVERAGE_WINDOW,
-  regions = [],
+  regions = NO_REGIONS,
   referenceLines = NO_REFERENCE_LINES,
   yDomain,
   yTickFormat,
@@ -633,6 +661,15 @@ export function InteractiveScroller({
     const tx = -baseX(domain[0]) * k;
     selection.call(behavior.transform, d3.zoomIdentity.translate(tx, 0).scale(k));
   }, [visibleDomain, fullXDomain, innerWidth]);
+
+  // Memoized so that hovering or dragging doesn't rebuild the minimap.
+  const minimapSeries = useMemo(
+    () =>
+      resolvedSeries
+        .filter((s) => !hiddenIds.has(s.id))
+        .map((s) => ({ color: s.color, points: averagesById.get(s.id) ?? [] })),
+    [resolvedSeries, hiddenIds, averagesById],
+  );
 
   const resolvedRegions = useMemo(() => computeRegionDepths(regions), [regions]);
 
@@ -862,7 +899,7 @@ export function InteractiveScroller({
         ) : null}
       </div>
       <Minimap
-        smoothedSeries={visibleSeries.map((s) => ({ color: s.color, points: averagesById.get(s.id) ?? [] }))}
+        smoothedSeries={minimapSeries}
         regions={resolvedRegions}
         width={width}
         fullDomain={fullXDomain}
