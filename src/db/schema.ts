@@ -1135,6 +1135,64 @@ export const gameDeviceTypes = pgTable("game_device_types", {
   name: text("name").notNull().unique(),
 });
 
+// --- Chess: chess.com games ---------------------------------------------
+// Issue #713 (epic #712). One row per finished chess.com game, imported by
+// src/lib/chess/sync.ts. Matched to the diary by `date` rather than an FK to
+// game_sessions, because saving a day deletes and recreates its sessions.
+// `date` has no FK to `days` either: games get imported for days that were
+// never logged. In-person chess never lands here; it is a plain game
+// session with a time, like any other game.
+export const chessGames = pgTable(
+  "chess_games",
+  {
+    id: serial("id").primaryKey(),
+    // chess.com's link to the game: its identity, so re-syncing a month
+    // can't duplicate it.
+    url: text("url").notNull().unique(),
+    // The local day it was played. A live game counts for the day it
+    // started; a daily (correspondence) game for the day it ended.
+    date: date("date", { mode: "string" }).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }).notNull(),
+    // "bullet" | "blitz" | "rapid" | "daily", each its own rating.
+    timeClass: text("time_class").notNull(),
+    timeControl: text("time_control"),
+    // "chess", or a variant such as "chess960" (rated in its own pool).
+    rules: text("rules").notNull(),
+    rated: boolean("rated").notNull(),
+    color: text("color").notNull(), // "white" | "black"
+    result: text("result").notNull(), // "win" | "loss" | "draw"
+    // chess.com's own code for how it ended ("checkmated", "timeout", …).
+    endReason: text("end_reason").notNull(),
+    // The owner's rating *after* the game.
+    rating: integer("rating").notNull(),
+    opponent: text("opponent").notNull(),
+    opponentRating: integer("opponent_rating").notNull(),
+    // Only present for games chess.com has analyzed.
+    accuracy: real("accuracy"),
+    opponentAccuracy: real("opponent_accuracy"),
+    eco: text("eco"),
+    opening: text("opening"),
+    // Full moves with per-move clocks, kept so later analysis (#715) needs
+    // no re-import.
+    pgn: text("pgn"),
+  },
+  (table) => [
+    index("chess_games_date_idx").on(table.date),
+    index("chess_games_time_class_ended_at_idx").on(table.timeClass, table.endedAt),
+  ]
+);
+
+// Single pinned row (id = 1), same pattern as profileSettings. The username
+// lives here and not in an env var or the repo, which is public. `gameId` is
+// which game in the catalog the chess.com stats show up under.
+export const chessSettings = pgTable("chess_settings", {
+  id: smallint("id").primaryKey().default(1),
+  username: text("username"),
+  gameId: integer("game_id").references(() => games.id, { onDelete: "set null" }),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+});
+
 // --- Music: artists / genres (catalogs) -------------------------------
 // Issue #76: the artist/album/genre enrichment layer noted below as
 // deliberately-not-ported is now being built, resolved at import time via

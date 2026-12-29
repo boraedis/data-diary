@@ -120,3 +120,6 @@ export const MUSIC_RACE_METHODOLOGY = `${MUSIC_METHODOLOGY} Each frame is one mo
 
 export const RANKING_RIBBON_METHODOLOGY =
   "I keep a top-10 list of my favourite films and of my favourite books, and every time I change one, the change is logged: what came in, what dropped out, what moved. This chart replays that log to show the list as it stood at the end of each year, and as it stands now for the current one. The log only started once I began recording changes, so there's nothing before that: the chart opens on the year that began and the first column is simply the list as I first recorded it. A year in which I didn't touch the list repeats the year before.";
+
+export const CHESS_ELO_METHODOLOGY =
+  "Ratings come from chess.com, which rates bullet, blitz, rapid and daily chess separately, so they're drawn as separate lines and never combined. Each point is the rating after the last rated game of a day it was played; days without a game have no point. The larger dot on each line is the highest rating reached, even if it was lost again later that day. Only rated games of standard chess count: unrated games, variants and games played in person don't change a rating.";

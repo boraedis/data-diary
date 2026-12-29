@@ -528,6 +528,8 @@ const ALL_TABLES = [
   "game_categories",
   "game_subcategories",
   "game_device_types",
+  "chess_games",
+  "chess_settings",
   "genre_groups",
   "genres",
   "artists",

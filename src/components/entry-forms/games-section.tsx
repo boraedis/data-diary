@@ -13,6 +13,9 @@ import { usePendingOpenMatch, type PendingOpen } from "@/lib/use-pending-open";
 import type { EntertainmentLocationTypeItem, GameDeviceTypeItem } from "@/lib/catalog-admin";
 import type { GameCatalogItem } from "@/lib/days";
 import { addToCatalog } from "@/lib/catalog-list";
+import { useChessSync } from "@/hooks/use-chess-sync";
+import { formatChessDay, type ChessDaySummary } from "@/lib/chess/summary";
+import type { ChessDay } from "@/lib/chess/sync";
 
 export type GameRow = {
   gameId: number;
@@ -116,6 +119,7 @@ function GameSessionDetailModal({
   open,
   game,
   initial,
+  chess,
   deviceTypes,
   onDeviceTypeCreated,
   locationTypes,
@@ -126,6 +130,8 @@ function GameSessionDetailModal({
   open: boolean;
   game: GameCatalogItem | null;
   initial: Omit<GameRow, "gameId"> | null;
+  /** The day's chess.com games, when this is the chess game (#713). */
+  chess: ChessDaySummary | null;
   deviceTypes: GameDeviceTypeItem[];
   onDeviceTypeCreated: (item: GameDeviceTypeItem) => void;
   locationTypes: EntertainmentLocationTypeItem[];
@@ -147,6 +153,16 @@ function GameSessionDetailModal({
           <div className="space-y-1.5">
             <Label htmlFor="game-detail-duration">Time played</Label>
             <DurationInput id="game-detail-duration" totalMinutes={durationMinutes} onChange={setDurationMinutes} autoFocus />
+            {chess ? (
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">Chess.com: {formatChessDay(chess)}</p>
+                {chess.minutes !== null && chess.minutes !== durationMinutes ? (
+                  <Button type="button" variant="outline" size="xs" onClick={() => setDurationMinutes(chess.minutes)}>
+                    Use {chess.minutes} min
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="game-detail-device-type">Device type</Label>
@@ -204,6 +220,7 @@ export function GamesSection({
   rows,
   onRowsChange,
   pendingOpen,
+  chessDay = null,
 }: {
   catalog: GameCatalogItem[];
   categories: GameCategoryWithSubcategories[];
@@ -213,12 +230,20 @@ export function GamesSection({
   rows: GameRow[];
   onRowsChange: (rows: GameRow[]) => void;
   pendingOpen: PendingOpen;
+  chessDay?: ChessDay | null;
 }) {
   const [items, setItems] = useState<GameCatalogItem[]>(catalog);
   const [categories, setCategories] = useState(initialCategories);
   const [deviceTypes, setDeviceTypes] = useState<GameDeviceTypeItem[]>(initialDeviceTypes);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [detail, setDetail] = useState<{ game: GameCatalogItem; editIndex: number | null } | null>(null);
+
+  useChessSync(chessDay?.connected ?? false);
+  const chess = chessDay?.summary ?? null;
+  const chessGame = chess ? items.find((g) => g.id === chessDay?.gameId) : undefined;
+  // Only one entry gets the stats: with two Chess entries on a day, the
+  // other is for in-person games, which are just a time.
+  const chessRowIndex = chessGame ? rows.findIndex((r) => r.gameId === chessGame.id) : -1;
 
   const editingRow = detail?.editIndex !== null && detail?.editIndex !== undefined ? rows[detail.editIndex] : null;
 
@@ -283,6 +308,9 @@ export function GamesSection({
                   {row.deviceType ? ` · ${row.deviceType}` : ""}
                   {row.locationType ? ` · ${row.locationType}` : ""}
                 </p>
+                {chess && i === chessRowIndex ? (
+                  <p className="text-xs text-muted-foreground">Chess.com: {formatChessDay(chess)}</p>
+                ) : null}
               </button>
               <Button type="button" variant="ghost" size="icon-xs" aria-label="Remove" onClick={() => removeRow(i)}>
                 &times;
@@ -290,6 +318,19 @@ export function GamesSection({
             </div>
           );
         })}
+        {chess && chessGame && chessRowIndex === -1 ? (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2">
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">Chess.com: {formatChessDay(chess)}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => setDetail({ game: chessGame, editIndex: null })}
+            >
+              + Add entry
+            </Button>
+          </div>
+        ) : null}
       </CardContent>
 
       <NewGameModal
@@ -305,6 +346,11 @@ export function GamesSection({
         open={detail !== null}
         game={detail?.game ?? null}
         initial={editingRow ?? null}
+        chess={
+          // Offered on the entry that carries the stats, or on a new one
+          // while there isn't any.
+          chessGame && detail?.game.id === chessGame.id && (detail.editIndex ?? -1) === chessRowIndex ? chess : null
+        }
         deviceTypes={deviceTypes}
         onDeviceTypeCreated={handleDeviceTypeCreated}
         locationTypes={locationTypes}
