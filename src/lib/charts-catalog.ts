@@ -401,6 +401,12 @@ export const CHARTS: ChartEntry[] = [
     categories: ["entertainment"],
   },
   {
+    href: "/charts/chess-elo",
+    title: "Chess Elo",
+    description: "My chess.com rating over time in bullet, blitz, rapid and daily, with each peak marked.",
+    categories: ["entertainment"],
+  },
+  {
     href: "/charts/sports-leaderboard",
     title: "Sports Leaderboard",
     description: "A leaderboard of the sports, leagues, conferences and teams I've watched most.",

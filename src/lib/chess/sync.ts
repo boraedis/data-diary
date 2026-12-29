@@ -9,7 +9,7 @@ import { getSleepNightsData } from "@/lib/charts";
 import { getDb } from "@/lib/db";
 import { ChesscomError, fetchChessMonth, fetchChessMonths, fetchChessUsername, parseChessGame } from "@/lib/chess/chesscom";
 import { analyzeChess, type ChessAnalysis } from "@/lib/chess/analysis";
-import type { ChessChartData } from "@/lib/chess/charts";
+import type { ChessChartData, ChessRatingDay } from "@/lib/chess/charts";
 import { buildChessDiary, localMinutes, type ChessDiary } from "@/lib/chess/diary";
 import { countsForRating, summarizeChessDay, type ChessDaySummary } from "@/lib/chess/summary";
 
@@ -129,26 +129,30 @@ export async function syncChess(timeZone: string, { force = false } = {}): Promi
   return { added: after - before, missingMonths };
 }
 
+/** The rating after each day's last rated game, and the day's best. */
+export async function getChessRatings(): Promise<ChessRatingDay[]> {
+  return getDb()
+    .select({
+      date: chessGames.date,
+      timeClass: chessGames.timeClass,
+      close: sql<number>`(array_agg(${chessGames.rating} order by ${chessGames.endedAt} desc, ${chessGames.id} desc))[1]`,
+      high: sql<number>`max(${chessGames.rating})::int`,
+    })
+    .from(chessGames)
+    // Same rule as countsForRating: variants have ratings of their own.
+    .where(and(eq(chessGames.rated, true), eq(chessGames.rules, "chess")))
+    .groupBy(chessGames.date, chessGames.timeClass)
+    .orderBy(asc(chessGames.date));
+}
+
 /** Per-day totals for the charts on the chess game's page (#714).
  * Aggregated here because the full history can run to tens of thousands of
  * games. */
 export async function getChessChartData(): Promise<ChessChartData> {
   const db = getDb();
-  const day = [chessGames.date, chessGames.timeClass] as const;
   const tally = (result: string) => sql<number>`(count(*) filter (where ${chessGames.result} = ${result}))::int`;
   const [ratings, results] = await Promise.all([
-    db
-      .select({
-        date: chessGames.date,
-        timeClass: chessGames.timeClass,
-        close: sql<number>`(array_agg(${chessGames.rating} order by ${chessGames.endedAt} desc, ${chessGames.id} desc))[1]`,
-        high: sql<number>`max(${chessGames.rating})::int`,
-      })
-      .from(chessGames)
-      // Same rule as countsForRating: variants have ratings of their own.
-      .where(and(eq(chessGames.rated, true), eq(chessGames.rules, "chess")))
-      .groupBy(...day)
-      .orderBy(asc(chessGames.date)),
+    getChessRatings(),
     db
       .select({
         date: chessGames.date,
@@ -158,7 +162,7 @@ export async function getChessChartData(): Promise<ChessChartData> {
         draws: tally("draw"),
       })
       .from(chessGames)
-      .groupBy(...day)
+      .groupBy(chessGames.date, chessGames.timeClass)
       .orderBy(asc(chessGames.date)),
   ]);
   return { ratings, results };
