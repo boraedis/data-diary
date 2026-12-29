@@ -50,6 +50,9 @@ export type RawChessGame = {
 
 /** An error whose message is fit to show in the app. */
 export class ChesscomError extends Error {}
+/** chess.com answered 404. What that means depends on what was asked for,
+ * so each caller words it. */
+class ChesscomNotFoundError extends ChesscomError {}
 
 const DRAW_CODES = new Set(["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"]);
 
@@ -141,7 +144,7 @@ async function getJson<T>(url: string): Promise<T> {
   } catch {
     throw new ChesscomError("Couldn't reach chess.com");
   }
-  if (res.status === 404) throw new ChesscomError("No chess.com account with that username");
+  if (res.status === 404) throw new ChesscomNotFoundError("chess.com couldn't find that");
   if (!res.ok) throw new ChesscomError(`chess.com returned an error (${res.status})`);
   try {
     return (await res.json()) as T;
@@ -152,7 +155,12 @@ async function getJson<T>(url: string): Promise<T> {
 
 /** The username as chess.com spells it. Throws if there's no such account. */
 export async function fetchChessUsername(username: string): Promise<string> {
-  const player = await getJson<{ username: string; url?: string }>(`${API}/${encodeURIComponent(username.toLowerCase())}`);
+  const player = await getJson<{ username: string; url?: string }>(
+    `${API}/${encodeURIComponent(username.toLowerCase())}`
+  ).catch((error) => {
+    if (error instanceof ChesscomNotFoundError) throw new ChesscomError("No chess.com account with that username");
+    throw error;
+  });
   // `username` comes back lowercased; the profile link keeps the real casing.
   const cased = player.url?.split("/").pop();
   return cased?.toLowerCase() === player.username.toLowerCase() ? cased : player.username;
@@ -162,13 +170,26 @@ export async function fetchChessUsername(username: string): Promise<string> {
 export async function fetchChessMonths(username: string): Promise<string[]> {
   const { archives } = await getJson<{ archives: string[] }>(
     `${API}/${encodeURIComponent(username.toLowerCase())}/games/archives`
-  );
+  ).catch((error) => {
+    // The account was checked when it was connected, so this isn't a typo.
+    if (error instanceof ChesscomNotFoundError) {
+      throw new ChesscomError("chess.com didn't return your list of games. Try again later.");
+    }
+    throw error;
+  });
   return archives.map((url) => url.split("/").slice(-2).join("/")).filter((m) => /^\d{4}\/\d{2}$/.test(m)).sort();
 }
 
-export async function fetchChessMonth(username: string, month: string): Promise<RawChessGame[]> {
-  const { games } = await getJson<{ games: RawChessGame[] }>(
-    `${API}/${encodeURIComponent(username.toLowerCase())}/games/${month}`
-  );
-  return games;
+/** Null when chess.com lists the month but answers 404 for it, which has
+ * been seen on a real account: one bad month shouldn't stop the rest. */
+export async function fetchChessMonth(username: string, month: string): Promise<RawChessGame[] | null> {
+  try {
+    const { games } = await getJson<{ games: RawChessGame[] }>(
+      `${API}/${encodeURIComponent(username.toLowerCase())}/games/${month}`
+    );
+    return games;
+  } catch (error) {
+    if (error instanceof ChesscomNotFoundError) return null;
+    throw error;
+  }
 }

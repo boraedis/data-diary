@@ -423,6 +423,11 @@ export type InteractiveCalendarProps = {
    * than it's read in — sleep passes 60 so its minutes tick on whole
    * hours. */
   legendTickUnit?: number;
+  /** "pinned" (default) keeps the colour key at the bottom of the viewport,
+   * for a page that is this calendar. "inline" puts it under the grid, for
+   * a calendar that shares its page with other charts (#714), which a
+   * pinned key would cover. */
+  legendPlacement?: "pinned" | "inline";
   ariaLabel?: string;
 };
 
@@ -449,6 +454,7 @@ export function InteractiveCalendar({
   blendIntensityCap,
   legendTicks,
   legendTickUnit,
+  legendPlacement = "pinned",
   ariaLabel = "Calendar heatmap. Hover a day to see its value.",
 }: InteractiveCalendarProps) {
   const years = useMemo<YearGroup[]>(() => {
@@ -929,12 +935,20 @@ export function InteractiveCalendar({
           valueT={legendT}
           ticks={legendTicks}
           tickUnit={legendTickUnit}
-          className="fixed bottom-0 z-10 border-t border-border bg-background/95 px-3 py-2 backdrop-blur"
+          className={
+            legendPlacement === "inline"
+              ? "mt-3"
+              : "fixed bottom-0 z-10 border-t border-border bg-background/95 px-3 py-2 backdrop-blur"
+          }
           // Width is clamped to the container's visible width (see
           // `calendarLayout`'s `legendWidth`): `position: fixed` escapes
           // the grid's own `overflow-x-auto`, so an unclamped legend used
           // to spill past a phone's right edge.
-          style={{ left: containerRect.left + layout.legendLeft, width: layout.legendWidth }}
+          style={
+            legendPlacement === "inline"
+              ? { marginLeft: layout.legendLeft, width: layout.legendWidth }
+              : { left: containerRect.left + layout.legendLeft, width: layout.legendWidth }
+          }
         />
       ) : null}
     </div>
