@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { DayNav } from "@/components/day-nav";
 import { EntertainmentDayForm } from "@/components/entry-forms/entertainment-day-form";
+import { getChessDay } from "@/lib/chess/sync";
 import { isValidDateString } from "@/lib/date";
 import {
   listBooksCatalog,
@@ -49,6 +50,7 @@ export default async function EntertainmentEntryPage({
     locationTypes,
     sportsGameTypes,
     sportsLeagueTypes,
+    chessDay,
   ] = await Promise.all([
     loadDay(date),
     listMoviesCatalog(),
@@ -63,6 +65,7 @@ export default async function EntertainmentEntryPage({
     listEntertainmentLocationTypes(),
     listSportsGameTypes(),
     listSportsLeagueTypes(),
+    getChessDay(date),
   ]);
 
   const leagueIds = sportsCatalog.flatMap((sport) => sport.leagues.map((l) => l.id));
@@ -97,6 +100,7 @@ export default async function EntertainmentEntryPage({
         sportsSeasonsByLeague={sportsSeasonsByLeague}
         sportsDivisionsByLeague={sportsDivisionsByLeague}
         sportsLeagueTypes={sportsLeagueTypes}
+        chessDay={chessDay}
       />
     </main>
   );

@@ -18,6 +18,7 @@ import {
   ENTERTAINMENT_KIND_LABELS,
 } from "@/lib/entertainment-search";
 import type { PendingOpen } from "@/lib/use-pending-open";
+import type { ChessDay } from "@/lib/chess/sync";
 import type {
   EntertainmentLocationTypeItem,
   EntertainmentKindItem,
@@ -69,6 +70,7 @@ export function EntertainmentDayForm({
   sportsSeasonsByLeague,
   sportsDivisionsByLeague,
   sportsLeagueTypes,
+  chessDay,
 }: {
   date: string;
   initial: DayPayload;
@@ -86,6 +88,7 @@ export function EntertainmentDayForm({
   sportsSeasonsByLeague: Record<number, SportsSeasonItem[]>;
   sportsDivisionsByLeague: Record<number, SportsDivisionItem[]>;
   sportsLeagueTypes: SportsLeagueTypeItem[];
+  chessDay: ChessDay | null;
 }) {
   const router = useRouter();
 
@@ -405,6 +408,7 @@ export function EntertainmentDayForm({
         rows={gameRows}
         onRowsChange={wrapChange(setGameRows)}
         pendingOpen={pendingOpen}
+        chessDay={chessDay}
       />
 
       <OtherEntertainmentSection
