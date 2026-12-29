@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { SportDetail } from "@/components/manage/sport-detail";
 import { getSport, getSportUsage, listSportsCatalog } from "@/lib/days";
-import { listSportsDivisionsByLeague } from "@/lib/catalog-admin";
+import { listSportsDivisionsByLeague, listSportsLeagueTypes } from "@/lib/catalog-admin";
 import type { SportsDivisionItem } from "@/lib/catalog-admin";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,12 @@ export default async function SportDetailPage({ params }: { params: Promise<{ id
     notFound();
   }
 
-  const [sport, usage, catalog] = await Promise.all([getSport(id), getSportUsage(id), listSportsCatalog()]);
+  const [sport, usage, catalog, leagueTypes] = await Promise.all([
+    getSport(id),
+    getSportUsage(id),
+    listSportsCatalog(),
+    listSportsLeagueTypes(),
+  ]);
   if (!sport) {
     notFound();
     return;
@@ -32,7 +37,14 @@ export default async function SportDetailPage({ params }: { params: Promise<{ id
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-8 md:max-w-3xl md:gap-6 md:py-12">
-      <SportDetail sport={sport} usage={usage} leagues={leagues} teams={teams} divisionsByLeague={divisionsByLeague} />
+      <SportDetail
+        sport={sport}
+        usage={usage}
+        leagues={leagues}
+        teams={teams}
+        divisionsByLeague={divisionsByLeague}
+        leagueTypes={leagueTypes}
+      />
     </main>
   );
 }

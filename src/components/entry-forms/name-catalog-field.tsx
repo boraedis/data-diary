@@ -32,6 +32,7 @@ export function NameCatalogField({
   modalTitle,
   extraCreateFields,
   emptyLabel = "None",
+  disabled = false,
 }: {
   id: string;
   value: string | null;
@@ -47,6 +48,10 @@ export function NameCatalogField({
   /** The blank option's label — "None" for an optional field; a required
    * one (a workout's variant) reads better as a prompt. */
   emptyLabel?: string;
+  /** For a field scoped to a parent that isn't chosen yet (a subcategory
+   * before its category): locks the select and "+ New", still showing a
+   * saved value. */
+  disabled?: boolean;
 }) {
   const hasUnlistedValue = value !== null && !items.some((item) => item.name === value);
   const [modalOpen, setModalOpen] = useState(false);
@@ -89,6 +94,7 @@ export function NameCatalogField({
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value || null)}
           className="flex-1"
+          disabled={disabled}
         >
           <option value="">{emptyLabel}</option>
           {hasUnlistedValue ? <option value={value ?? ""}>{value}</option> : null}
@@ -98,7 +104,7 @@ export function NameCatalogField({
             </option>
           ))}
         </Select>
-        <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(true)}>
+        <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(true)} disabled={disabled}>
           + New
         </Button>
       </div>

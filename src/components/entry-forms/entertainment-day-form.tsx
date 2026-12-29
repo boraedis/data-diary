@@ -26,6 +26,7 @@ import type {
   GameSubcategoryItem,
   SportsDivisionItem,
   SportsGameTypeItem,
+  SportsLeagueTypeItem,
   SportsSeasonItem,
 } from "@/lib/catalog-admin";
 import type {
@@ -67,6 +68,7 @@ export function EntertainmentDayForm({
   sportsGameTypes,
   sportsSeasonsByLeague,
   sportsDivisionsByLeague,
+  sportsLeagueTypes,
 }: {
   date: string;
   initial: DayPayload;
@@ -83,6 +85,7 @@ export function EntertainmentDayForm({
   sportsGameTypes: SportsGameTypeItem[];
   sportsSeasonsByLeague: Record<number, SportsSeasonItem[]>;
   sportsDivisionsByLeague: Record<number, SportsDivisionItem[]>;
+  sportsLeagueTypes: SportsLeagueTypeItem[];
 }) {
   const router = useRouter();
 
@@ -378,6 +381,7 @@ export function EntertainmentDayForm({
         gameTypes={sportsGameTypes}
         seasonsByLeague={sportsSeasonsByLeague}
         divisionsByLeague={sportsDivisionsByLeague}
+        leagueTypes={sportsLeagueTypes}
         rows={sportsRows}
         onRowsChange={wrapChange(setSportsRows)}
         pendingOpen={pendingOpen}

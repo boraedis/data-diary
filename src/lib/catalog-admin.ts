@@ -48,6 +48,8 @@ import {
   sleepLocationTypes,
   sportsDivisions,
   sportsGameTypes,
+  sportsLeagueTypes,
+  sportsLeagues,
   sportsSeasons,
   sportsTeams,
   sportsWatches,
@@ -1476,6 +1478,66 @@ export async function getSportsGameTypeUsage(id: number): Promise<SportsGameType
 export async function deleteSportsGameType(id: number): Promise<void> {
   const db = getDb();
   await db.delete(sportsGameTypes).where(eq(sportsGameTypes.id, id));
+}
+
+// --- Sports league types (catalog) --------------------------------------------
+// See the `sportsLeagueTypes` table comment in schema.ts (#706) — flat,
+// mirrors sportsGameTypes. sportsLeagues.type stays free text matched by
+// name, not an FK.
+
+export type SportsLeagueTypeItem = { id: number; name: string };
+
+export async function listSportsLeagueTypes(): Promise<SportsLeagueTypeItem[]> {
+  const db = getDb();
+  return db.select().from(sportsLeagueTypes).orderBy(asc(sportsLeagueTypes.name));
+}
+
+export async function createSportsLeagueType(name: string): Promise<SportsLeagueTypeItem> {
+  const db = getDb();
+  const trimmed = name.trim();
+  const [inserted] = await db
+    .insert(sportsLeagueTypes)
+    .values({ name: trimmed })
+    .onConflictDoNothing({ target: sportsLeagueTypes.name })
+    .returning();
+  if (inserted) return inserted;
+  const [existing] = await db.select().from(sportsLeagueTypes).where(eq(sportsLeagueTypes.name, trimmed));
+  return existing;
+}
+
+export async function getSportsLeagueType(id: number): Promise<SportsLeagueTypeItem | null> {
+  const db = getDb();
+  const [row] = await db.select().from(sportsLeagueTypes).where(eq(sportsLeagueTypes.id, id));
+  return row ?? null;
+}
+
+export async function updateSportsLeagueType(id: number, name: string): Promise<SportsLeagueTypeItem> {
+  const db = getDb();
+  const [updated] = await db
+    .update(sportsLeagueTypes)
+    .set({ name: name.trim() })
+    .where(eq(sportsLeagueTypes.id, id))
+    .returning();
+  return updated;
+}
+
+export type SportsLeagueTypeUsage = { leagueCount: number; leagues: { id: number; name: string }[] };
+
+export async function getSportsLeagueTypeUsage(id: number): Promise<SportsLeagueTypeUsage> {
+  const db = getDb();
+  const leagueType = await getSportsLeagueType(id);
+  if (!leagueType) return { leagueCount: 0, leagues: [] };
+  const rows = await db
+    .select({ id: sportsLeagues.id, name: sportsLeagues.name })
+    .from(sportsLeagues)
+    .where(eq(sportsLeagues.type, leagueType.name))
+    .orderBy(asc(sportsLeagues.name));
+  return { leagueCount: rows.length, leagues: rows };
+}
+
+export async function deleteSportsLeagueType(id: number): Promise<void> {
+  const db = getDb();
+  await db.delete(sportsLeagueTypes).where(eq(sportsLeagueTypes.id, id));
 }
 
 // --- Music: genre groups (catalog) -----------------------------------------

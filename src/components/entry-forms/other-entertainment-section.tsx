@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
 import { DurationInput } from "@/components/ui/duration-input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +11,7 @@ import { NameCatalogField } from "@/components/entry-forms/name-catalog-field";
 import { usePendingOpenMatch, type PendingOpen } from "@/lib/use-pending-open";
 import type { EntertainmentLocationTypeItem, EntertainmentKindItem } from "@/lib/catalog-admin";
 import type { EntertainmentCatalogItem } from "@/lib/days";
+import { addToCatalog } from "@/lib/catalog-list";
 
 export type OtherEntertainmentRow = { entertainmentId: number; durationMinutes: number | null; locationType: string | null };
 
@@ -27,21 +27,26 @@ function NewEntertainmentModal({
   onClose,
   onCreated,
   kinds,
+  onKindCreated,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: (item: EntertainmentCatalogItem) => void;
   kinds: EntertainmentKindItem[];
+  onKindCreated: (kind: EntertainmentKindItem) => void;
 }) {
   const customKinds = kinds.filter((k) => !k.isSystem);
-  const [kindId, setKindId] = useState<number | null>(customKinds[0]?.id ?? null);
+  // By name rather than id so a kind added from "+ New" can be selected
+  // before the new row has reached the `kinds` prop; names are unique.
+  const [kindName, setKindName] = useState<string | null>(customKinds[0]?.name ?? null);
+  const kindId = customKinds.find((k) => k.name === kindName)?.id ?? null;
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function reset() {
-    setKindId(customKinds[0]?.id ?? null);
+    setKindName(customKinds[0]?.name ?? null);
     setTitle("");
     setDetail("");
     setError(null);
@@ -81,46 +86,38 @@ function NewEntertainmentModal({
       }}
       title="New entertainment"
     >
-      {customKinds.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Movie/TV show/Sport/Book each have their own search above. To log something else, add a custom kind first
-          from the Entertainment manage page.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="new-entertainment-kind">Kind</Label>
-            <Select
-              id="new-entertainment-kind"
-              value={kindId ?? ""}
-              onChange={(e) => setKindId(e.target.value ? Number(e.target.value) : null)}
-            >
-              {customKinds.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="new-entertainment-title">Title</Label>
-            <Input id="new-entertainment-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="new-entertainment-detail">Detail</Label>
-            <Input
-              id="new-entertainment-detail"
-              value={detail}
-              onChange={(e) => setDetail(e.target.value)}
-              placeholder="year, author, platform…"
-            />
-          </div>
-          {error ? <span className="text-sm text-destructive">{error}</span> : null}
-          <Button type="button" onClick={handleCreate} disabled={creating || !title.trim() || kindId === null}>
-            {creating ? "Adding…" : "Add"}
-          </Button>
+      <div className="flex flex-col gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="new-entertainment-kind">Kind</Label>
+          <NameCatalogField
+            id="new-entertainment-kind"
+            value={kindName}
+            onChange={setKindName}
+            items={customKinds}
+            onCreated={(item) => onKindCreated({ ...item, isSystem: false })}
+            apiPath="/api/entertainment-kinds"
+            modalTitle="New kind"
+            emptyLabel="— Select kind —"
+          />
         </div>
-      )}
+        <div className="space-y-1.5">
+          <Label htmlFor="new-entertainment-title">Title</Label>
+          <Input id="new-entertainment-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="new-entertainment-detail">Detail</Label>
+          <Input
+            id="new-entertainment-detail"
+            value={detail}
+            onChange={(e) => setDetail(e.target.value)}
+            placeholder="year, author, platform…"
+          />
+        </div>
+        {error ? <span className="text-sm text-destructive">{error}</span> : null}
+        <Button type="button" onClick={handleCreate} disabled={creating || !title.trim() || kindId === null}>
+          {creating ? "Adding…" : "Add"}
+        </Button>
+      </div>
     </Modal>
   );
 }
@@ -187,7 +184,7 @@ function EntertainmentDetailModal({
 
 export function OtherEntertainmentSection({
   catalog,
-  kinds,
+  kinds: initialKinds,
   locationTypes,
   onLocationTypeCreated,
   rows,
@@ -203,6 +200,7 @@ export function OtherEntertainmentSection({
   pendingOpen: PendingOpen;
 }) {
   const [items, setItems] = useState<EntertainmentCatalogItem[]>(catalog);
+  const [kinds, setKinds] = useState(initialKinds);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [detail, setDetail] = useState<{ item: EntertainmentCatalogItem; editIndex: number | null } | null>(null);
 
@@ -274,7 +272,13 @@ export function OtherEntertainmentSection({
         })}
       </CardContent>
 
-      <NewEntertainmentModal open={newModalOpen} onClose={() => setNewModalOpen(false)} onCreated={handleCreated} kinds={kinds} />
+      <NewEntertainmentModal
+        open={newModalOpen}
+        onClose={() => setNewModalOpen(false)}
+        onCreated={handleCreated}
+        kinds={kinds}
+        onKindCreated={(kind) => setKinds((prev) => addToCatalog(prev, kind))}
+      />
 
       <EntertainmentDetailModal
         key={detail ? `${detail.item.id}-${detail.editIndex ?? "new"}` : "closed"}

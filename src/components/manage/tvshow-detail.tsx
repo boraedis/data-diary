@@ -10,6 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
 import { DeleteCatalogItem } from "@/components/manage/delete-catalog-item";
+import { NameCatalogField } from "@/components/entry-forms/name-catalog-field";
+import { addToCatalog } from "@/lib/catalog-list";
+import type { EntertainmentLocationTypeItem } from "@/lib/catalog-admin";
 import type { TvEpisodeItem, TvEpisodeWatchItem, TvShowCatalogItem, TvShowUsage } from "@/lib/days";
 // Type-only — safe in a client component the same way movie-entry-form.tsx
 // pulls TmdbMovieSearchResult in; only runtime code from tmdb.ts (which
@@ -28,16 +31,20 @@ type EpisodeWithWatches = TvEpisodeItem & { watches: TvEpisodeWatchItem[] };
 // LeagueRow/TeamRow in sport-detail.tsx.
 function EpisodeRow({
   episode,
+  locationTypes,
+  onLocationTypeCreated,
   onWatchLogged,
   onWatchDeleted,
 }: {
   episode: EpisodeWithWatches;
+  locationTypes: EntertainmentLocationTypeItem[];
+  onLocationTypeCreated: (item: EntertainmentLocationTypeItem) => void;
   onWatchLogged: (episodeId: number, watch: TvEpisodeWatchItem) => void;
   onWatchDeleted: (episodeId: number, watchId: number) => void;
 }) {
   const [showLogForm, setShowLogForm] = useState(false);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [locationType, setLocationType] = useState("");
+  const [locationType, setLocationType] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +58,7 @@ function EpisodeRow({
         body: JSON.stringify({
           episodeId: episode.id,
           date: date || null,
-          locationType: locationType.trim() || null,
+          locationType,
         }),
       });
       const body = await res.json();
@@ -60,7 +67,7 @@ function EpisodeRow({
         return;
       }
       onWatchLogged(episode.id, body as TvEpisodeWatchItem);
-      setLocationType("");
+      setLocationType(null);
       setShowLogForm(false);
     } catch {
       setError("Network error");
@@ -121,16 +128,18 @@ function EpisodeRow({
               autoFocus
             />
           </div>
-          <div className="space-y-1">
+          <div className="w-full space-y-1">
             <Label htmlFor={`ep-${episode.id}-location`} className="text-xs">
               Where
             </Label>
-            <Input
+            <NameCatalogField
               id={`ep-${episode.id}-location`}
               value={locationType}
-              onChange={(e) => setLocationType(e.target.value)}
-              placeholder="home…"
-              className="h-8"
+              onChange={setLocationType}
+              items={locationTypes}
+              onCreated={onLocationTypeCreated}
+              apiPath="/api/entertainment-location-types"
+              modalTitle="New location type"
             />
           </div>
           {error ? <span className="text-xs text-destructive">{error}</span> : null}
@@ -150,11 +159,15 @@ function EpisodeRow({
 // the new watch from a fresh usage fetch.
 function LogEpisodeModal({
   showId,
+  locationTypes,
+  onLocationTypeCreated,
   open,
   onClose,
   onWatchLogged,
 }: {
   showId: number;
+  locationTypes: EntertainmentLocationTypeItem[];
+  onLocationTypeCreated: (item: EntertainmentLocationTypeItem) => void;
   open: boolean;
   onClose: () => void;
   onWatchLogged: () => void;
@@ -253,6 +266,8 @@ function LogEpisodeModal({
               <EpisodeRow
                 key={ep.id}
                 episode={ep}
+                locationTypes={locationTypes}
+                onLocationTypeCreated={onLocationTypeCreated}
                 onWatchLogged={(episodeId, watch) => {
                   setEpisodes((prev) =>
                     prev ? prev.map((e) => (e.id === episodeId ? { ...e, watches: [...e.watches, watch] } : e)) : prev
@@ -283,9 +298,18 @@ function LogEpisodeModal({
 // and pull fresh status/next-episode info from TMDB — see the comment above
 // TV_SHOW_COLUMNS in src/lib/days.ts for why shows need this and movies
 // don't.
-export function TvShowDetail({ show: initial, usage }: { show: TvShowCatalogItem; usage: TvShowUsage }) {
+export function TvShowDetail({
+  show: initial,
+  usage,
+  locationTypes: initialLocationTypes,
+}: {
+  show: TvShowCatalogItem;
+  usage: TvShowUsage;
+  locationTypes: EntertainmentLocationTypeItem[];
+}) {
   const router = useRouter();
   const [show, setShow] = useState(initial);
+  const [locationTypes, setLocationTypes] = useState(initialLocationTypes);
   const [togglingInterested, setTogglingInterested] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -436,6 +460,8 @@ export function TvShowDetail({ show: initial, usage }: { show: TvShowCatalogItem
 
       <LogEpisodeModal
         showId={show.id}
+        locationTypes={locationTypes}
+        onLocationTypeCreated={(item) => setLocationTypes((prev) => addToCatalog(prev, item))}
         open={logEpisodeOpen}
         onClose={() => setLogEpisodeOpen(false)}
         onWatchLogged={() => router.refresh()}

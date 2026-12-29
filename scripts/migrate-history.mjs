@@ -522,6 +522,7 @@ const ALL_TABLES = [
   "sports_seasons",
   "sports_divisions",
   "sports_game_types",
+  "sports_league_types",
   "games",
   "game_sessions",
   "game_categories",
@@ -574,6 +575,7 @@ const report = {
   sportsDivisionsUpserted: 0,
   sportsSeasonsUpserted: 0,
   sportsGameTypesUpserted: 0,
+  sportsLeagueTypesUpserted: 0,
   booksUpserted: 0,
   gamesUpserted: 0,
   gameCategoriesUpserted: 0,
@@ -708,6 +710,7 @@ const placeSubcategoryCache = new Map();
 const sportsDivisionCache = new Map();
 const sportsSeasonCache = new Map();
 const sportsGameTypeCache = new Map();
+const sportsLeagueTypeCache = new Map();
 const gameCategoryCache = new Map();
 const gameSubcategoryCache = new Map();
 const gameDeviceTypeCache = new Map();
@@ -1518,6 +1521,8 @@ async function migrateSportsCatalog(client) {
 
     for (const leagueName of Object.keys(sport.leagues || {})) {
       const league = sport.leagues[leagueName] || {};
+      // sports_leagues.type stays free text, backed by sports_league_types (#706).
+      await upsertNamedCatalogRow(client, "sports_league_types", league.type || null, sportsLeagueTypeCache, "sportsLeagueTypesUpserted");
       let leagueId;
       if (COMMIT) {
         const { rows } = await client.query(
@@ -2313,6 +2318,7 @@ function printReport() {
   console.log(`Sports divisions:         ${report.sportsDivisionsUpserted}`);
   console.log(`Sports seasons:           ${report.sportsSeasonsUpserted}`);
   console.log(`Sports game types:        ${report.sportsGameTypesUpserted}`);
+  console.log(`Sports league types:      ${report.sportsLeagueTypesUpserted}`);
   console.log(`Books upserted:           ${report.booksUpserted}`);
   console.log(`Games upserted:           ${report.gamesUpserted}`);
   console.log(`Game categories:          ${report.gameCategoriesUpserted}`);

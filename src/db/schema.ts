@@ -1047,6 +1047,16 @@ export const sportsGameTypes = pgTable("sports_game_types", {
   name: text("name").notNull().unique(),
 });
 
+// Flat, unscoped (#706) — "Professional"/"College" means the same thing for
+// every sport. Backs sportsLeagues.type the way sportsGameTypes backs
+// sportsWatches.gameType: matched by name, not an FK, so the league row keeps
+// a plain string. Existing values are copied in once by
+// scripts/seed-sports-league-types.mjs, since a schema push carries no data.
+export const sportsLeagueTypes = pgTable("sports_league_types", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+});
+
 // --- Entertainment: games ---------------------------------------------
 // Kept intentionally minimal — the historical survey found the legacy games
 // domain was effectively a stub: its catalog-edit function called an API

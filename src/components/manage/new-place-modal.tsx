@@ -43,7 +43,7 @@ function displayPath(namePath: string | null): string | null {
  *
  * Category/subcategory are sourced from the real DB catalogs (place_
  * categories/place_subcategories, via the `categories` prop) rather than
- * freely typed — matches the edit page's datalist. Parent is required
+ * freely typed — matches the edit page's selects. Parent is required
  * unless category/subcategory is "Region" → "Country" (which also then
  * requires a color), mirroring assertValidRoot in src/lib/days.ts —
  * checked here too so a bad combination shows inline instead of costing a

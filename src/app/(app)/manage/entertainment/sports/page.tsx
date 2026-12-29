@@ -17,7 +17,13 @@ export default async function ManageSportsPage() {
         </Link>
       </div>
       <SportsManageList initial={sports} />
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Link
+          href="/manage/entertainment/sports/league-types"
+          className={buttonVariants({ variant: "outline", size: "xs" })}
+        >
+          Manage League Types
+        </Link>
         <Link
           href="/manage/entertainment/sports/game-types"
           className={buttonVariants({ variant: "outline", size: "xs" })}
