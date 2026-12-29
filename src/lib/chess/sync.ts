@@ -7,6 +7,7 @@ import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
 import { chessGames, chessSettings, games } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { ChesscomError, fetchChessMonth, fetchChessMonths, fetchChessUsername, parseChessGame } from "@/lib/chess/chesscom";
+import { analyzeChess, type ChessAnalysis } from "@/lib/chess/analysis";
 import type { ChessChartData } from "@/lib/chess/charts";
 import { countsForRating, summarizeChessDay, type ChessDaySummary } from "@/lib/chess/summary";
 
@@ -159,6 +160,30 @@ export async function getChessChartData(): Promise<ChessChartData> {
       .orderBy(asc(chessGames.date)),
   ]);
   return { ratings, results };
+}
+
+/** The "how you play" tables (#715). Reads every game, but only the end of
+ * each PGN: that's where the final clocks are, and whole PGNs would be
+ * tens of megabytes on a long history. */
+export async function getChessAnalysis(): Promise<Record<string, ChessAnalysis>> {
+  const rows = await getDb()
+    .select({
+      startedAt: chessGames.startedAt,
+      endedAt: chessGames.endedAt,
+      timeClass: chessGames.timeClass,
+      timeControl: chessGames.timeControl,
+      rated: chessGames.rated,
+      color: chessGames.color,
+      result: chessGames.result,
+      endReason: chessGames.endReason,
+      rating: chessGames.rating,
+      opponentRating: chessGames.opponentRating,
+      opening: chessGames.opening,
+      pgnTail: sql<string | null>`case when ${chessGames.timeClass} <> 'daily' then right(${chessGames.pgn}, 120) end`,
+    })
+    .from(chessGames)
+    .where(eq(chessGames.rules, "chess"));
+  return analyzeChess(rows);
 }
 
 export async function getChessDay(date: string): Promise<ChessDay | null> {
