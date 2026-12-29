@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useChessSync } from "@/hooks/use-chess-sync";
+import { formatDate } from "@/lib/viz/format";
 import type { ChessStatus } from "@/lib/chess/sync";
 
 /** Connects a game in the catalog to a chess.com account (#713). The page
@@ -15,7 +16,7 @@ import type { ChessStatus } from "@/lib/chess/sync";
 export function ChessConnectCard({ gameId, status }: { gameId: number; status: ChessStatus }) {
   const router = useRouter();
   const connected = status.username !== null && status.gameId === gameId;
-  const { sync, syncing, error: syncError } = useChessSync(connected);
+  const { sync, syncing, error: syncError, missingMonths } = useChessSync(connected);
   const [editing, setEditing] = useState(false);
   const [username, setUsername] = useState(status.username ?? "");
   const [saving, setSaving] = useState(false);
@@ -104,6 +105,13 @@ export function ChessConnectCard({ gameId, status }: { gameId: number; status: C
         )}
         {syncing && status.gameCount === 0 ? (
           <p className="text-sm text-muted-foreground">Importing your history. This can take a few minutes.</p>
+        ) : null}
+        {missingMonths.length > 0 && !syncing ? (
+          <p className="text-xs text-muted-foreground">
+            Chess.com couldn&apos;t return your games for{" "}
+            {missingMonths.map((m) => formatDate(`${m.replace("/", "-")}-01`, "monthYear")).join(", ")}. Everything else is
+            synced, and the next sync tries again.
+          </p>
         ) : null}
         {error || syncError ? <span className="text-sm text-destructive">{error ?? syncError}</span> : null}
       </CardContent>

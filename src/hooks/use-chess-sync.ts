@@ -11,6 +11,7 @@ export function useChessSync(connected: boolean) {
   const router = useRouter();
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [missingMonths, setMissingMonths] = useState<string[]>([]);
   const started = useRef(false);
 
   const sync = useCallback(
@@ -28,6 +29,7 @@ export function useChessSync(connected: boolean) {
           setError(typeof body?.error === "string" ? body.error : "Sync failed");
           return;
         }
+        setMissingMonths(body.missingMonths ?? []);
         if (force || body.added > 0) router.refresh();
       } catch {
         setError("Network error");
@@ -46,5 +48,5 @@ export function useChessSync(connected: boolean) {
     queueMicrotask(() => void sync());
   }, [connected, sync]);
 
-  return { sync, syncing, error };
+  return { sync, syncing, error, missingMonths };
 }
